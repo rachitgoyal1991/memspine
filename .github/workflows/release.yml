@@ -36,6 +36,9 @@ jobs:
           - os: macos-15-intel
             label: macos
             bundles: dmg
+          - os: macos-latest
+            label: macos
+            bundles: dmg
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -76,5 +79,5 @@ jobs:
           releaseDraft: false
           prerelease: false
           # linux: .deb .rpm .AppImage (x64 + arm64)   windows: .msi/.exe (x64), .exe (arm64)
-          # macos: Intel .dmg (the Apple Silicon .dmg was built locally)
+          # macos: .dmg for Intel (macos-15-intel) and Apple Silicon (macos-latest)
           args: --bundles ${{ matrix.bundles }}
