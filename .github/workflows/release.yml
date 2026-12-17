@@ -1,6 +1,6 @@
 name: Release builds
 
-# Builds the desktop app for Linux and Windows and attaches the installers to a
+# Builds the desktop app for Linux, Windows and macOS Intel and attaches the installers to a
 # GitHub release. Run it by hand (Actions -> Release builds -> Run workflow) and
 # give it the tag of an existing release, e.g. v0.1.0, or push a v* tag.
 on:
@@ -23,8 +23,19 @@ jobs:
         include:
           - os: ubuntu-22.04
             label: linux
+            bundles: deb,rpm,appimage
+          - os: ubuntu-22.04-arm
+            label: linux
+            bundles: deb,rpm,appimage
           - os: windows-latest
             label: windows
+            bundles: msi,nsis
+          - os: windows-11-arm
+            label: windows
+            bundles: nsis
+          - os: macos-15-intel
+            label: macos
+            bundles: dmg
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -50,7 +61,7 @@ jobs:
       - run: npm ci
 
       - name: Frontend tests
-        if: matrix.label == 'linux'
+        if: matrix.os == 'ubuntu-22.04'
         run: npm test
 
       - name: Rust tests
@@ -64,5 +75,6 @@ jobs:
           releaseName: memspine ${{ github.event.inputs.tag || github.ref_name }}
           releaseDraft: false
           prerelease: false
-          # linux: .deb .rpm .AppImage   windows: .msi and an .exe installer
-          args: --bundles ${{ matrix.label == 'linux' && 'deb,rpm,appimage' || 'msi,nsis' }}
+          # linux: .deb .rpm .AppImage (x64 + arm64)   windows: .msi/.exe (x64), .exe (arm64)
+          # macos: Intel .dmg (the Apple Silicon .dmg was built locally)
+          args: --bundles ${{ matrix.bundles }}
