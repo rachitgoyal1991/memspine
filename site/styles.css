@@ -831,3 +831,5 @@ code {
     transform: none;
   }
 }
+
+.hero__meta--dl { margin-top: 0.5rem; }

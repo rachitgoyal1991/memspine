@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0 builds for Windows and Linux (2026-12-17)
+
+The v0.1.0 release now also has Windows (`.exe`, `.msi`) and Linux (`.AppImage`, `.deb`, `.rpm`) installers, built by the new `release.yml` workflow. A test that compared paths with `/` was fixed so the suite passes on Windows.
+
 ## 0.1.1 (2026-12-17)
 
 MCP server only. The macOS app and the `.mcpb` bundle on the v0.1.0 release are unchanged.
@@ -27,5 +31,6 @@ First public release.
 - Bundled sample decision locks describing memspine's own design
 
 ### Known limitations
-- The macOS build is Apple Silicon only and not notarized yet
-- Windows and Linux builds are untested
+- Installers are unsigned (macOS not notarized, Windows not code-signed)
+- The macOS build is Apple Silicon only; Windows and Linux are x86_64 only
+- Windows and Linux builds pass the tests in CI but have not been run by hand

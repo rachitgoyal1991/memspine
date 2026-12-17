@@ -12,15 +12,25 @@
 
 ## Install
 
-**macOS (Apple Silicon):** download `memspine_0.1.0_aarch64.dmg` from the [latest release](https://github.com/rachitgoyal1991/memspine/releases/latest), open it and drag memspine to Applications.
+Download from the [latest release](https://github.com/rachitgoyal1991/memspine/releases/latest):
 
-The app isn't notarized yet, so macOS will warn on first launch. Right-click the app → **Open**, or run:
+| Platform | File |
+|---|---|
+| macOS (Apple Silicon) | `memspine_0.1.0_aarch64.dmg` |
+| Windows (64-bit) | `memspine_0.1.0_x64-setup.exe` or `memspine_0.1.0_x64_en-US.msi` |
+| Linux (x86_64) | `memspine_0.1.0_amd64.AppImage`, `memspine_0.1.0_amd64.deb` or `memspine-0.1.0-1.x86_64.rpm` |
+
+**macOS:** open the DMG and drag memspine to Applications. The app isn't notarized yet, so macOS will warn on first launch. Right-click the app → **Open**, or run:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/memspine.app
 ```
 
-Other platforms: build from source (see [Dev](#dev)). Tauri supports Windows and Linux; they're untested so far.
+**Windows:** the installers aren't code-signed yet, so SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**.
+
+**Linux:** for the AppImage, run `chmod +x memspine_0.1.0_amd64.AppImage` and then start it. For the packages, use `sudo apt install ./memspine_0.1.0_amd64.deb` or `sudo dnf install ./memspine-0.1.0-1.x86_64.rpm`.
+
+The Windows and Linux builds are produced by [GitHub Actions](.github/workflows/release.yml), and the test suite passes on both. I've tested the app by hand on macOS only, so please [open an issue](https://github.com/rachitgoyal1991/memspine/issues) if something is off on your platform. You can also build from source (see [Dev](#dev)).
 
 ## What it does
 
