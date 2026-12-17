@@ -1,0 +1,20 @@
+# Changelog
+
+## 0.1.0 (2026-12-17)
+
+First public release.
+
+### Added
+- Desktop app (Tauri + React) over an Obsidian-compatible vault at `~/MemspineVault`
+- Decision locks with `proposed`, `locked` and `superseded` statuses, a supersede picker and full-text search
+- 2D/3D force graph of locks and wikilinks, with kind, status, supersedes and repo filters and a node budget
+- Notes pane, per-repo overlays and a Repos pane built from overlay folders and lock `repos:` tags
+- Inbox with manual promote, fed by adapters for grill sessions, `AGENTS.md`, agent transcripts and `inbox-import/` exports
+- Replay pane: decision timeline with per-step code footprint, plus an optional mindwalk session embed
+- Light, Dark and System appearance
+- Local MCP server (`mcp/`) with `query_locks`, `get_lock`, `query_inbox`, `get_inbox_item`, `query_notes` and `get_note`
+- Bundled sample decision locks describing memspine's own design
+
+### Known limitations
+- The macOS build is Apple Silicon only and not notarized yet
+- Windows and Linux builds are untested

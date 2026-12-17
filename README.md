@@ -1,27 +1,54 @@
 # memspine
 
-Local-first **decision OS** for agent orchestration — Obsidian-like desktop app for all repos.
+**A local-first decision OS for AI agents.** Lock in the decisions your team (and your agents) already made, keep them in an Obsidian-compatible vault, and let agents read them over MCP before they invent policy.
 
-**One pane** for locked decisions, notes, and search. Agents and humans hit the same spine.
+> Basically a memory for agents that keep forgetting what we agreed on.
 
-![memspine graph view](public/landing/assets/stills/hero-capture.png)
+![memspine demo](docs/media/demo.gif)
 
-## What it is
+## Install
+
+**macOS (Apple Silicon):** download `memspine_0.1.0_aarch64.dmg` from the [latest release](https://github.com/rachitgoyal1991/memspine/releases/latest), open it and drag memspine to Applications.
+
+The app isn't notarized yet, so macOS will warn on first launch. Right-click the app → **Open**, or run:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/memspine.app
+```
+
+Other platforms: build from source (see [Dev](#dev)). Tauri supports Windows and Linux; they're untested so far.
+
+## What it does
+
+- **Decision locks**: markdown files with YAML frontmatter (`id`, `status`, `supersedes`, `repos`, `links`). `proposed → locked → superseded`, with a supersede picker.
+- **Graph**: 2D/3D force graph of locks and `[[wikilinks]]`, with kind/status/repo filters and a node budget for big vaults.
+- **Notes, repos and inbox**: Obsidian-compatible notes, per-repo overlays, and an inbox where adapter finds wait for a human to promote them.
+- **Adapters**: scan grill sessions, `AGENTS.md` files and agent transcripts for candidate decisions (nothing is auto-ingested).
+- **Replay**: a decision timeline with the code footprint of each step.
+- **MCP server**: `query_locks`, `get_lock`, `query_inbox`, `get_inbox_item`, `query_notes`, `get_note`, so agents check locks first.
+
+## Connect your agent (MCP)
+
+```bash
+cd mcp && npm install && npm run build
+```
+
+**Claude Code:**
+
+```bash
+claude mcp add memspine -- node /absolute/path/to/memspine/mcp/dist/index.js
+```
+
+**Cursor:** see [mcp/README.md](mcp/README.md). The vault path defaults to `~/MemspineVault`; override it with `MEMSPINE_VAULT`.
+
+## How it fits
 
 | Layer | Role |
 |-------|------|
 | **Desktop app** (this repo) | Obsidian-like UI + local commands |
 | **Vault** (`~/MemspineVault`) | Markdown notes + decision locks (Obsidian-compatible folder) |
-| **CBM** | Code knowledge graph + ADRs (adapter; not the chat dump) |
-| **Adapters** | AGENTS.md, grill sessions, claude-mem, Cursor transcripts → promote into locks |
-
-## Product locks
-
-- Local desktop (Tauri)
-- All repos (cross-project vault + per-repo overlays)
-- Obsidian-like (notes, graph, backlinks)
-- CBM = code/ADR graph; vault = decisions & notes
-- Forced read contract for agents (query locks before inventing policy)
+| **Code graph** | Code knowledge graph + ADRs, linked by reference (memspine doesn't copy them) |
+| **Adapters** | AGENTS.md, grill sessions, claude-mem, transcripts → inbox → promote into locks |
 
 ## Dev
 
@@ -51,15 +78,11 @@ MemspineVault/
   graph.json       # Backlink index (generated)
 ```
 
-## Features (Phase 2–5)
+More detail: [docs/architecture.md](docs/architecture.md), [docs/decision-lock.schema.md](docs/decision-lock.schema.md), [mcp/README.md](mcp/README.md).
 
-- Full-text **search** over locks
-- **Graph** — 2D/3D force visualization of vault `[[wikilinks]]` from `graph.json` (kind/status filters, detail + Open in Locks)
-- Bundled **sample decision locks** (upsert-by-id, never overwrite)
-- **Grill adapter** → `inbox/`
-- **MCP** in `mcp/` — tools `query_locks`, `get_lock`
+## Contributing
 
-See `docs/architecture.md` and `mcp/README.md`.
+Issues and PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
