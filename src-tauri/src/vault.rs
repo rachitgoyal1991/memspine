@@ -1677,7 +1677,7 @@ Body.
         let names: Vec<&str> = repos.iter().map(|r| r.name.as_str()).collect();
         assert_eq!(names, vec!["acme", "memspine"]);
         assert!(repos.iter().any(|r| {
-            r.name == "memspine" && r.path.ends_with("repos/memspine")
+            r.name == "memspine" && Path::new(&r.path).ends_with("repos/memspine")
         }));
 
         let _ = fs::remove_dir_all(&dir);
