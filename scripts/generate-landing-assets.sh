@@ -42,7 +42,7 @@ encode_dive() {
 }
 
 encode_dive vault "$(pick_still vault)" \
-  "zoompan=z='1+0.8*on/89':x='iw*0.12':y='ih/2-(ih/zoom/2)':d=90:s=1920x1080:fps=30"
+  "zoompan=z='1+0.3*on/89':x='iw-iw/zoom':y='ih/2-(ih/zoom/2)':d=90:s=1920x1080:fps=30"
 
 encode_dive graph "$(pick_still graph)" \
   "zoompan=z='1+0.75*on/89':x='iw/2-(iw/zoom/2)':y='ih*0.08':d=90:s=1920x1080:fps=30"
