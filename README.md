@@ -33,17 +33,27 @@ Other platforms: build from source (see [Dev](#dev)). Tauri supports Windows and
 
 ## Connect your agent (MCP)
 
-```bash
-cd mcp && npm install && npm run build
-```
+The MCP server is on npm as [`memspine-mcp`](https://www.npmjs.com/package/memspine-mcp) and needs Node 18+.
 
 **Claude Code:**
 
 ```bash
-claude mcp add memspine -- node /absolute/path/to/memspine/mcp/dist/index.js
+claude mcp add memspine -- npx -y memspine-mcp
 ```
 
-**Cursor:** see [mcp/README.md](mcp/README.md). The vault path defaults to `~/MemspineVault`; override it with `MEMSPINE_VAULT`.
+**Cursor** (`~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "memspine": { "command": "npx", "args": ["-y", "memspine-mcp"] }
+  }
+}
+```
+
+**Claude Desktop and other bundle-aware clients:** use the `memspine.mcpb` bundle on the [release page](https://github.com/rachitgoyal1991/memspine/releases/tag/v0.1.0). To build the server from source instead, see [mcp/README.md](mcp/README.md).
+
+The vault path defaults to `~/MemspineVault`; override it with `MEMSPINE_VAULT`.
 
 ## How it fits
 

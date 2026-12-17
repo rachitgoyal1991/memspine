@@ -158,7 +158,7 @@ All list endpoints use opaque cursors.</code></pre>
               <h3>Connect your agent</h3>
               <p>memspine ships a local MCP server. One command adds it to Claude Code; Cursor takes a JSON snippet.</p>
 <pre class="code"><code><span class="t-dim">$</span> claude mcp add memspine -- \
-    node ~/memspine/mcp/dist/index.js</code></pre>
+    npx -y memspine-mcp</code></pre>
             </li>
             <li class="step">
               <span class="step__num">3</span>
@@ -309,15 +309,9 @@ All list endpoints use opaque cursors.</code></pre>
             </div>
             <div class="tabpanel" role="tabpanel" id="tab-claude" aria-labelledby="t-claude">
               <div class="code-block">
-                <button class="copy" data-copy="git clone https://github.com/rachitgoyal1991/memspine.git
-cd memspine/mcp && npm install && npm run build
-claude mcp add memspine -- node &quot;$PWD/dist/index.js&quot;">Copy</button>
-<pre class="code"><code><span class="t-dim"># build the server once</span>
-git clone https://github.com/rachitgoyal1991/memspine.git
-cd memspine/mcp &amp;&amp; npm install &amp;&amp; npm run build
-
-<span class="t-dim"># add it to Claude Code</span>
-claude mcp add memspine -- node "$PWD/dist/index.js"</code></pre>
+                <button class="copy" data-copy="claude mcp add memspine -- npx -y memspine-mcp">Copy</button>
+<pre class="code"><code><span class="t-dim"># add it to Claude Code (needs Node 18+)</span>
+claude mcp add memspine -- npx -y memspine-mcp</code></pre>
               </div>
             </div>
             <div class="tabpanel" role="tabpanel" id="tab-cursor" aria-labelledby="t-cursor" hidden>
@@ -325,8 +319,8 @@ claude mcp add memspine -- node "$PWD/dist/index.js"</code></pre>
                 <button class="copy" data-copy='{
   "mcpServers": {
     "memspine": {
-      "command": "node",
-      "args": ["/absolute/path/to/memspine/mcp/dist/index.js"]
+      "command": "npx",
+      "args": ["-y", "memspine-mcp"]
     }
   }
 }'>Copy</button>
@@ -334,14 +328,14 @@ claude mcp add memspine -- node "$PWD/dist/index.js"</code></pre>
 {
   <span class="t-key">"mcpServers"</span>: {
     <span class="t-key">"memspine"</span>: {
-      <span class="t-key">"command"</span>: <span class="t-str">"node"</span>,
-      <span class="t-key">"args"</span>: [<span class="t-str">"/absolute/path/to/memspine/mcp/dist/index.js"</span>]
+      <span class="t-key">"command"</span>: <span class="t-str">"npx"</span>,
+      <span class="t-key">"args"</span>: [<span class="t-str">"-y"</span>, <span class="t-str">"memspine-mcp"</span>]
     }
   }
 }</code></pre>
               </div>
             </div>
-            <p class="note">The vault defaults to <code>~/MemspineVault</code>. Set <code>MEMSPINE_VAULT</code> to use another folder. If the server isn't connected, agents simply skip the check.</p>
+            <p class="note">Published on npm as <a href="https://www.npmjs.com/package/memspine-mcp" rel="noopener"><code>memspine-mcp</code></a>. The vault defaults to <code>~/MemspineVault</code>; set <code>MEMSPINE_VAULT</code> to use another folder. If the server isn't connected, agents simply skip the check. Prefer to build it yourself, or use Claude Desktop's bundle? See the <a href="https://github.com/rachitgoyal1991/memspine/blob/main/mcp/README.md" rel="noopener">MCP README</a>.</p>
           </div>
         </div>
       </section>
