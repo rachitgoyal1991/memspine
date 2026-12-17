@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1 (2026-12-17)
+
+MCP server only. The macOS app and the `.mcpb` bundle on the v0.1.0 release are unchanged.
+
+### Added
+- `memspine-mcp` on npm: `claude mcp add memspine -- npx -y memspine-mcp`
+- The Official MCP Registry entry now lists both the npm package and the `.mcpb` bundle
+
+### Changed
+- The MCP server reports version 0.1.1
+
 ## 0.1.0 (2026-12-17)
 
 First public release.
