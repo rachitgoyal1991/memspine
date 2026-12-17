@@ -6,6 +6,8 @@
 
 **Website:** [rachitgoyal1991.github.io/memspine](https://rachitgoyal1991.github.io/memspine/)
 
+[![rachitgoyal1991/memspine MCP server](https://glama.ai/mcp/servers/rachitgoyal1991/memspine/badges/score.svg)](https://glama.ai/mcp/servers/rachitgoyal1991/memspine)
+
 ![memspine demo](docs/media/demo.gif)
 
 ## Install
@@ -81,6 +83,13 @@ MemspineVault/
 ```
 
 More detail: [docs/architecture.md](docs/architecture.md), [docs/decision-lock.schema.md](docs/decision-lock.schema.md), [mcp/README.md](mcp/README.md).
+
+## MCP directories
+
+memspine's MCP server is listed on:
+
+- [Glama](https://glama.ai/mcp/servers/rachitgoyal1991/memspine): browse its tools and check its quality score.
+- The [Official MCP Registry](https://registry.modelcontextprotocol.io/v0/servers?search=memspine) as `io.github.rachitgoyal1991/memspine`.
 
 ## Contributing
 
