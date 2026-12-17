@@ -2,7 +2,7 @@
 
 ## 0.1.0 builds for Windows and Linux (2026-12-17)
 
-The v0.1.0 release now also has Windows (`.exe`, `.msi`) and Linux (`.AppImage`, `.deb`, `.rpm`) installers, built by the new `release.yml` workflow. A test that compared paths with `/` was fixed so the suite passes on Windows.
+The v0.1.0 release now also has installers for macOS Intel (`.dmg`), Windows x64 (`.exe`, `.msi`) and ARM64 (`.exe`), and Linux x86_64 and ARM64 (`.AppImage`, `.deb`, `.rpm`), built by the new `release.yml` workflow. A new `ci.yml` runs the tests on Linux, Windows and macOS for every push. A test that compared paths with `/` was fixed so the suite passes on Windows.
 
 ## 0.1.1 (2026-12-17)
 
@@ -32,5 +32,4 @@ First public release.
 
 ### Known limitations
 - Installers are unsigned (macOS not notarized, Windows not code-signed)
-- The macOS build is Apple Silicon only; Windows and Linux are x86_64 only
-- Windows and Linux builds pass the tests in CI but have not been run by hand
+- Only the Apple Silicon macOS build has been run by hand; the other builds come from CI and pass the tests there
