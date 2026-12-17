@@ -71,6 +71,9 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - uses: tauri-apps/tauri-action@v0
+        id: build
+        # macOS disk-image packaging is flaky on CI machines, so give it a second try
+        continue-on-error: ${{ matrix.label == 'macos' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -80,4 +83,16 @@ jobs:
           prerelease: false
           # linux: .deb .rpm .AppImage (x64 + arm64)   windows: .msi/.exe (x64), .exe (arm64)
           # macos: .dmg for Intel (macos-15-intel) and Apple Silicon (macos-latest)
-          args: --bundles ${{ matrix.bundles }}
+          args: --bundles ${{ matrix.bundles }} --verbose
+
+      - name: Retry macOS packaging once
+        if: matrix.label == 'macos' && steps.build.outcome == 'failure'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.event.inputs.tag || github.ref_name }}
+          releaseName: memspine ${{ github.event.inputs.tag || github.ref_name }}
+          releaseDraft: false
+          prerelease: false
+          args: --bundles ${{ matrix.bundles }} --verbose
