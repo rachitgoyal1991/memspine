@@ -35,7 +35,7 @@ xattr -dr com.apple.quarantine /Applications/memspine.app
 
 **Linux:** for the AppImage, run `chmod +x memspine_0.1.0_amd64.AppImage` and then start it. For the packages, use `sudo apt install ./memspine_0.1.0_amd64.deb` or `sudo dnf install ./memspine-0.1.0-1.x86_64.rpm` (swap in the `arm64` / `aarch64` files on ARM).
 
-Every build except the Apple Silicon DMG is produced by [GitHub Actions](.github/workflows/release.yml), and the test suite runs on Linux, Windows and macOS for every push. I've tested the app by hand on Apple Silicon macOS only, so please [open an issue](https://github.com/rachitgoyal1991/memspine/issues) if something is off on your platform. You can also build from source (see [Dev](#dev)).
+Every installer is built by [GitHub Actions](.github/workflows/release.yml), and the test suite runs on Linux, Windows and macOS for every push. I've only run the app by hand on macOS, so please [open an issue](https://github.com/rachitgoyal1991/memspine/issues) if something is off on your platform. You can also build from source (see [Dev](#dev)).
 
 ## What it does
 

@@ -2,7 +2,7 @@
 
 ## 0.1.0 builds for Windows and Linux (2026-12-17)
 
-The v0.1.0 release now also has installers for macOS Intel (`.dmg`), Windows x64 (`.exe`, `.msi`) and ARM64 (`.exe`), and Linux x86_64 and ARM64 (`.AppImage`, `.deb`, `.rpm`), built by the new `release.yml` workflow. A new `ci.yml` runs the tests on Linux, Windows and macOS for every push. A test that compared paths with `/` was fixed so the suite passes on Windows.
+The v0.1.0 release now has a new logo (the app previously shipped Tauri's placeholder icon), every installer rebuilt from current source in CI, and also has installers for macOS Intel (`.dmg`), Windows x64 (`.exe`, `.msi`) and ARM64 (`.exe`), and Linux x86_64 and ARM64 (`.AppImage`, `.deb`, `.rpm`), built by the new `release.yml` workflow. A new `ci.yml` runs the tests on Linux, Windows and macOS for every push. A test that compared paths with `/` was fixed so the suite passes on Windows.
 
 ## 0.1.1 (2026-12-17)
 
@@ -32,4 +32,4 @@ First public release.
 
 ### Known limitations
 - Installers are unsigned (macOS not notarized, Windows not code-signed)
-- Only the Apple Silicon macOS build has been run by hand; the other builds come from CI and pass the tests there
+- The app has only been run by hand on macOS; every installer is built in CI, which also runs the tests on Linux, Windows and macOS
