@@ -1,15 +1,51 @@
 {
   "name": "memspine-mcp",
   "version": "0.1.0",
-  "private": true,
+  "description": "Local MCP server for memspine: let coding agents check settled decision locks (query_locks, get_lock, query_inbox, query_notes) before inventing policy.",
+  "mcpName": "io.github.rachitgoyal1991/memspine",
   "type": "module",
   "bin": {
-    "memspine-mcp": "./dist/index.js"
+    "memspine-mcp": "dist/index.js"
   },
+  "main": "./dist/index.js",
+  "files": [
+    "dist/index.js",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "dev": "tsx src/index.ts"
+    "dev": "tsx src/index.ts",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "memory",
+    "decisions",
+    "coding-agents",
+    "claude",
+    "cursor",
+    "obsidian",
+    "local-first"
+  ],
+  "author": {
+    "name": "Rachit Goyal",
+    "url": "https://github.com/rachitgoyal1991"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rachitgoyal1991/memspine.git",
+    "directory": "mcp"
+  },
+  "homepage": "https://rachitgoyal1991.github.io/memspine/",
+  "bugs": {
+    "url": "https://github.com/rachitgoyal1991/memspine/issues"
+  },
+  "engines": {
+    "node": ">=18"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",

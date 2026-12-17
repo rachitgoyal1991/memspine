@@ -1,6 +1,29 @@
 # memspine MCP
 
-Stdio MCP server so Cursor agents can **query decision locks** before inventing policy.
+Stdio MCP server so coding agents (Claude Code, Cursor, any MCP client) can **query decision locks** before inventing policy. Part of [memspine](https://github.com/rachitgoyal1991/memspine), a local-first decision OS for AI agents.
+
+## Quick start
+
+**Claude Code:**
+
+```bash
+claude mcp add memspine -- npx -y memspine-mcp
+```
+
+**Cursor** (`~/.cursor/mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "memspine": {
+      "command": "npx",
+      "args": ["-y", "memspine-mcp"]
+    }
+  }
+}
+```
+
+The vault defaults to `~/MemspineVault`; set `MEMSPINE_VAULT` to use another folder. Needs Node 18+.
 
 **Optional for clones:** If this server is not installed or not connected in Cursor, agents must **skip** lock consults and continue — do not treat missing memspine MCP as an error.
 
