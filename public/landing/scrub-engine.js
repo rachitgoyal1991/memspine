@@ -151,16 +151,16 @@ function mountScrollWorld(container, config) {
  SECTIONS.forEach((s, i) => {
  const c = el('article', 'sw-copy'); c.style.setProperty('--sw-accent', s.accent || '');
  c.innerHTML =
- ` ${pad(i + 1)} / ${pad(N)} ` +
- (s.eyebrow ? ` ${esc(s.eyebrow)} ` : '') +
- (s.title ? ` ${esc(s.title)} ` : '') +
- (s.body ? ` ${esc(s.body)} ` : '') +
- (s.tags && s.tags.length ? ` ${s.tags.map(t => ` ${esc(t)} `).join('')} ` : '') +
- (s.cta ? ` ${ctaBtns(s.cta)} ` : '');
+ `<span class="sw-copy__num">${pad(i + 1)} / ${pad(N)}</span>` +
+ (s.eyebrow ? `<span class="sw-copy__eyebrow">${esc(s.eyebrow)}</span>` : '') +
+ (s.title ? `<h2 class="sw-copy__title">${esc(s.title)}</h2>` : '') +
+ (s.body ? `<p class="sw-copy__body">${esc(s.body)}</p>` : '') +
+ (s.tags && s.tags.length ? `<ul class="sw-copy__tags">${s.tags.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '') +
+ (s.cta ? `<div class="sw-copy__cta">${ctaBtns(s.cta)}</div>` : '');
  copylayer.appendChild(c); copies.push(c);
 
  const dot = el('button', 'sw-route__dot'); dot.style.setProperty('--sw-accent', s.accent || '');
- dot.innerHTML = ` ${esc(s.label || '')} `;
+ dot.innerHTML = `<span class="sw-route__label">${esc(s.label || '')}</span>`;
  dot.addEventListener('click', () => jumpTo(i)); route.appendChild(dot); dots.push(dot);
 
  if (config.nav !== false) {
@@ -327,11 +327,11 @@ function mountScrollWorld(container, config) {
  // ---- helpers ----
  function el(tag, cls) { const n = document.createElement(tag); if (cls) n.className = cls; return n; }
  function pad(n) { return String(n).padStart(2, '0'); }
- function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '<', '>': '>', '"': '"' }[c])); }
+ function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
  function ctaBtns(cta) {
  let h = '';
- if (cta.primary) h += ` ${esc(cta.primary.label)} `;
- if (cta.secondary) h += ` ${esc(cta.secondary.label)} `;
+ if (cta.primary) h += `<a class="sw-btn sw-btn--primary" href="${esc(cta.primary.href || '#')}">${esc(cta.primary.label)}</a>`;
+ if (cta.secondary) h += `<a class="sw-btn sw-btn--ghost" href="${esc(cta.secondary.href || '#')}" rel="noopener noreferrer">${esc(cta.secondary.label)}</a>`;
  return h;
  }
 }

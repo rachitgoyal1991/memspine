@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # scroll-world zero-cost dives from landing screenshot stills.
+# Stills are real 1920x1080 screenshots of the app: public/landing/assets/stills/{vault,graph,mcp,replay,hero}-capture.png
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$ROOT/public/landing/assets"
@@ -28,7 +29,7 @@ encode_dive() {
   local poster="$STILLS/${name}-poster.png"
 
   if [[ ! -f "$src" ]]; then
-    echo "Missing still: $src (run npm run landing:stills first)" >&2
+    echo "Missing still: $src (add a 1920x1080 screenshot of the real app as public/landing/assets/stills/<section>-capture.png)" >&2
     exit 1
   fi
 
@@ -47,7 +48,7 @@ encode_dive graph "$(pick_still graph)" \
   "zoompan=z='1+0.75*on/89':x='iw/2-(iw/zoom/2)':y='ih*0.08':d=90:s=1920x1080:fps=30"
 
 encode_dive mcp "$(pick_still mcp)" \
-  "zoompan=z='1+0.7*on/89':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1920x1080:fps=30"
+  "zoompan=z='1+0.3*on/89':x='iw-iw/zoom':y='ih/2-(ih/zoom/2)':d=90:s=1920x1080:fps=30"
 
 encode_dive replay "$(pick_still replay)" \
   "zoompan=z='1+0.75*on/89':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=90:s=1920x1080:fps=30"

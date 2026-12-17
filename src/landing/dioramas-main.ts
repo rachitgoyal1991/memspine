@@ -1,7 +1,9 @@
 import { mountLandingDioramas, type DioramaId } from "./dioramas";
 
-const SECTION_IDS: DioramaId[] = ["vault", "graph", "mcp", "replay", "finale"];
-const SECTION_ACCENTS = ["#3d9a8b", "#2a7a6e", "#3d9a8b", "#50c8b4", "#0f1419"];
+// Only the opening section gets a 3D diorama (the layer-stack hero). The other
+// sections show real app captures (scrub clips), which dioramas would cover.
+const SECTION_IDS: DioramaId[] = ["vault"];
+const SECTION_ACCENTS = ["#3d9a8b"];
 
 function tryInit(retries = 0) {
   const world = document.getElementById("world");
