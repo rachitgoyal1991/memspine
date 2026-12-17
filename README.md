@@ -1,3 +1,5 @@
+<p align="center"><img src="src-tauri/icons/128x128@2x.png" alt="memspine logo" width="96" height="96"></p>
+
 # memspine
 
 **A local-first decision OS for AI agents.** Lock in the decisions your team (and your agents) already made, keep them in an Obsidian-compatible vault, and let agents read them over MCP before they invent policy.
