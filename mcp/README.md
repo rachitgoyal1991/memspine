@@ -4,6 +4,12 @@ Stdio MCP server so Cursor agents can **query decision locks** before inventing 
 
 **Optional for clones:** If this server is not installed or not connected in Cursor, agents must **skip** lock consults and continue — do not treat missing memspine MCP as an error.
 
+## Install as an MCP bundle (.mcpb)
+
+Download `memspine.mcpb` from the [latest release](https://github.com/rachitgoyal1991/memspine/releases/latest) and open it with Claude Desktop (Settings → Extensions), or any client that supports MCP bundles. It asks for your vault folder (default `~/MemspineVault`) and needs no build step.
+
+To build the bundle yourself: `./mcp/build-mcpb.sh` (output: `mcp/mcpb-out/memspine.mcpb`).
+
 ## Run
 
 ```bash

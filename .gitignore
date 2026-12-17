@@ -27,3 +27,6 @@ dist-ssr
 .agent-harness/
 .agents/
 .cursor/
+
+# MCP bundle output
+mcp/mcpb-out/

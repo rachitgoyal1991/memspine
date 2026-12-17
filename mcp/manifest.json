@@ -1,0 +1,54 @@
+{
+  "manifest_version": "0.3",
+  "name": "memspine",
+  "display_name": "memspine",
+  "version": "0.1.0",
+  "description": "Local decision memory for coding agents: check settled decisions before inventing policy.",
+  "long_description": "memspine keeps your decisions as markdown \"locks\" (YAML frontmatter: id, status, repos, supersedes) in a local, Obsidian-compatible vault, with a proposed / locked / superseded lifecycle. This extension exposes read-only tools so Claude and other MCP clients can look up what is already decided before they propose API, auth or process changes. Everything stays on your machine: no account, no server, no telemetry. Pair it with the optional memspine desktop app to browse the vault as a graph and promote candidate decisions from the inbox.",
+  "author": {
+    "name": "Rachit Goyal",
+    "url": "https://github.com/rachitgoyal1991"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rachitgoyal1991/memspine.git"
+  },
+  "homepage": "https://rachitgoyal1991.github.io/memspine/",
+  "documentation": "https://github.com/rachitgoyal1991/memspine/blob/main/mcp/README.md",
+  "support": "https://github.com/rachitgoyal1991/memspine/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": {
+        "MEMSPINE_VAULT": "${user_config.vault_path}"
+      }
+    }
+  },
+  "tools": [
+    { "name": "query_locks", "description": "Search decision locks by text and status (prefer status: locked)." },
+    { "name": "get_lock", "description": "Fetch one decision lock by id, in full." },
+    { "name": "query_inbox", "description": "Search candidate decisions awaiting review in the inbox." },
+    { "name": "get_inbox_item", "description": "Fetch one inbox item by id." },
+    { "name": "query_notes", "description": "Search vault notes." },
+    { "name": "get_note", "description": "Fetch one vault note by id." }
+  ],
+  "keywords": ["memory", "decisions", "coding-agents", "local-first", "obsidian", "markdown"],
+  "license": "MIT",
+  "user_config": {
+    "vault_path": {
+      "type": "directory",
+      "title": "Vault folder",
+      "description": "Folder holding your memspine vault (locks/, notes/, inbox/). Created by the memspine app on first launch.",
+      "required": false,
+      "default": "${HOME}/MemspineVault"
+    }
+  },
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "node": ">=18.0.0" }
+  }
+}
