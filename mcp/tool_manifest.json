@@ -1,0 +1,34 @@
+{
+  "server": "memspine",
+  "version": "0.1.0",
+  "transport": "stdio",
+  "bind": "localhost-only (stdio; no remote)",
+  "tools": [
+    {
+      "name": "query_locks",
+      "description": "Search memspine decision locks before inventing policy (skip if MCP unavailable)",
+      "inputSchema": {
+        "type": "object",
+        "required": ["query"],
+        "properties": {
+          "query": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["locked", "proposed", "superseded", "any"]
+          }
+        }
+      }
+    },
+    {
+      "name": "get_lock",
+      "description": "Fetch one decision lock by id",
+      "inputSchema": {
+        "type": "object",
+        "required": ["id"],
+        "properties": {
+          "id": { "type": "string" }
+        }
+      }
+    }
+  ]
+}

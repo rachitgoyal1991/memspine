@@ -1,0 +1,372 @@
+import { useCallback, useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { GraphPane, type MindwalkEmbedRequest } from "./graph/GraphPane";
+import { AdaptersPane } from "./panes/AdaptersPane";
+import { NotesPane } from "./panes/NotesPane";
+import { ReposPane } from "./panes/ReposPane";
+import { ReplayPane } from "./panes/ReplayPane";
+import { SettingsPane } from "./panes/SettingsPane";
+import { AppearanceToggle } from "./theme/AppearanceToggle";
+import { useAppearance } from "./theme/useAppearance";
+import "./App.css";
+
+type LockSummary = {
+  id: string;
+  title: string;
+  status: string;
+  repos: string[];
+  path: string;
+  snippet?: string | null;
+};
+
+type LockDetail = {
+  id: string;
+  title: string;
+  status: string;
+  repos: string[];
+  supersedes: string[];
+  body: string;
+  path: string;
+  raw: string;
+};
+
+type Pane = "locks" | "notes" | "graph" | "replay" | "adapters" | "repos" | "settings";
+
+const LOCK_STATUSES = ["proposed", "locked", "superseded"] as const;
+
+function App() {
+  const { pref, setPref } = useAppearance();
+  const [vaultRoot, setVaultRoot] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pane, setPane] = useState<Pane>("locks");
+  const [locks, setLocks] = useState<LockSummary[]>([]);
+  const [selected, setSelected] = useState<LockDetail | null>(null);
+  const [statusDraft, setStatusDraft] = useState("proposed");
+  const [supersedesDraft, setSupersedesDraft] = useState<string[]>([]);
+  const [locksQuery, setLocksQuery] = useState("");
+  const [notesQuery, setNotesQuery] = useState("");
+  const [native, setNative] = useState(true);
+  const [graphHighlightIds, setGraphHighlightIds] = useState<string[]>([]);
+  const [mindwalkEmbedRequest, setMindwalkEmbedRequest] =
+    useState<MindwalkEmbedRequest | null>(null);
+
+  const refresh = useCallback(async () => {
+    setError(null);
+    try {
+      const root = await invoke<string>("ensure_vault");
+      setVaultRoot(root);
+      const list = await invoke<LockSummary[]>("list_locks");
+      setLocks(list);
+      setNative(true);
+    } catch {
+      setNative(false);
+      setVaultRoot("~/MemspineVault (open with `npm run tauri dev`)");
+      setLocks([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!native || pane !== "locks") return;
+    const t = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const list = await invoke<LockSummary[]>("search_locks", {
+            query: locksQuery,
+          });
+          setLocks(list);
+        } catch (e) {
+          setError(String(e));
+        }
+      })();
+    }, 200);
+    return () => window.clearTimeout(t);
+  }, [locksQuery, native, pane]);
+
+  async function openLock(lock: LockSummary) {
+    if (!native) return;
+    try {
+      const detail = await invoke<LockDetail>("read_lock", { path: lock.path });
+      setSelected(detail);
+      setStatusDraft(detail.status);
+      setSupersedesDraft(detail.supersedes ?? []);
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  async function saveLockStatus() {
+    if (!native || !selected) return;
+    try {
+      const updated = await invoke<LockDetail>("update_lock_status", {
+        path: selected.path,
+        status: statusDraft,
+      });
+      setSelected(updated);
+      setSupersedesDraft(updated.supersedes ?? []);
+      await refresh();
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  async function saveLockSupersedes() {
+    if (!native || !selected) return;
+    try {
+      const updated = await invoke<LockDetail>("update_lock_supersedes", {
+        path: selected.path,
+        supersedes: supersedesDraft,
+      });
+      setSelected(updated);
+      setSupersedesDraft(updated.supersedes ?? []);
+      await refresh();
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  function toggleSupersedes(id: string) {
+    setSupersedesDraft((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  }
+
+  const supersedesUnchanged =
+    !selected ||
+    (supersedesDraft.length === (selected.supersedes?.length ?? 0) &&
+      supersedesDraft.every((id) => selected.supersedes?.includes(id)));
+
+  const searchEnabled = pane === "locks" || pane === "notes";
+  const searchPlaceholder =
+    pane === "notes"
+      ? "Search notes (title, body)…"
+      : pane === "locks"
+        ? "Search locks (title, body, tags)…"
+        : "Search…";
+  const searchValue = pane === "notes" ? notesQuery : locksQuery;
+  const onSearchChange = (value: string) => {
+    if (pane === "notes") setNotesQuery(value);
+    else setLocksQuery(value);
+  };
+
+  return (
+    <div className="shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="brand-mark">◆</span>
+          <div>
+            <strong>memspine</strong>
+            <p>decision OS</p>
+          </div>
+        </div>
+        <nav>
+          {(
+            [
+              ["locks", "Locks"],
+              ["notes", "Notes"],
+              ["graph", "Graph"],
+              ["replay", "Replay"],
+              ["repos", "Repos"],
+              ["adapters", "Adapters"],
+              ["settings", "Settings"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={pane === id ? "nav active" : "nav"}
+              onClick={() => setPane(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="vault-meta">
+          <span>Appearance</span>
+          <AppearanceToggle pref={pref} onChange={setPref} />
+          <span>Vault</span>
+          <code title={vaultRoot}>{vaultRoot || "…"}</code>
+          <button type="button" className="linkish" onClick={() => void refresh()}>
+            Refresh
+          </button>
+        </div>
+      </aside>
+
+      <section className="main">
+        <header className="topbar">
+          <input
+            className="search"
+            placeholder={searchPlaceholder}
+            value={searchValue}
+            onChange={(e) => onSearchChange(e.target.value)}
+            disabled={!searchEnabled}
+          />
+          {!native && <span className="badge">web preview</span>}
+        </header>
+
+        {error && <div className="banner">{error}</div>}
+
+        {pane === "locks" && (
+          <div className="split">
+            <ul className="list">
+              {locks.map((lock) => (
+                <li key={lock.path || lock.id}>
+                  <button
+                    type="button"
+                    className={selected?.id === lock.id ? "row active" : "row"}
+                    onClick={() => void openLock(lock)}
+                  >
+                    <span className={`status ${lock.status}`}>{lock.status}</span>
+                    <strong>{lock.title}</strong>
+                    <span className="muted">{lock.id}</span>
+                    {lock.snippet ? (
+                      <span className="muted snippet">{lock.snippet}</span>
+                    ) : null}
+                  </button>
+                </li>
+              ))}
+              {locks.length === 0 && <li className="empty">No locks match.</li>}
+            </ul>
+            <article className="reader">
+              {selected ? (
+                <>
+                  <h1>{selected.title}</h1>
+                  <p className="meta">
+                    <span className={`status ${selected.status}`}>
+                      {selected.status}
+                    </span>
+                    {selected.repos.length > 0 && (
+                      <span className="muted">{selected.repos.join(" · ")}</span>
+                    )}
+                  </p>
+                  <div className="lock-lifecycle">
+                    <label>
+                      Status{" "}
+                      <select
+                        value={statusDraft}
+                        onChange={(e) => setStatusDraft(e.target.value)}
+                      >
+                        {LOCK_STATUSES.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={statusDraft === selected.status}
+                      onClick={() => void saveLockStatus()}
+                    >
+                      Save status
+                    </button>
+                  </div>
+                  <div className="lock-supersedes">
+                    <p className="meta-label">Supersedes</p>
+                    <p className="muted small">
+                      Locks this decision replaces (shown as edges in Graph).
+                    </p>
+                    <ul className="supersedes-list">
+                      {locks
+                        .filter((lock) => lock.id !== selected.id)
+                        .map((lock) => (
+                          <li key={lock.id}>
+                            <label className="supersedes-option">
+                              <input
+                                type="checkbox"
+                                checked={supersedesDraft.includes(lock.id)}
+                                onChange={() => toggleSupersedes(lock.id)}
+                              />
+                              <span>{lock.title}</span>
+                              <span className="muted">{lock.id}</span>
+                            </label>
+                          </li>
+                        ))}
+                    </ul>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={supersedesUnchanged}
+                      onClick={() => void saveLockSupersedes()}
+                    >
+                      Save supersedes
+                    </button>
+                  </div>
+                  <pre className="body">{selected.body.trim()}</pre>
+                </>
+              ) : (
+                <p className="empty">Select a lock</p>
+              )}
+            </article>
+          </div>
+        )}
+
+        {pane === "notes" && (
+          <NotesPane native={native} reloadKey={vaultRoot} query={notesQuery} />
+        )}
+
+        {pane === "graph" && (
+          <GraphPane
+            native={native}
+            vaultRoot={vaultRoot}
+            highlightIds={graphHighlightIds}
+            mindwalkEmbedRequest={mindwalkEmbedRequest}
+            onMindwalkEmbedRequestConsumed={() => setMindwalkEmbedRequest(null)}
+            onOpenInLocks={(lock) => {
+              setPane("locks");
+              void (async () => {
+                try {
+                  const detail = await invoke<LockDetail>("read_lock", {
+                    path: lock.path,
+                  });
+                  setSelected(detail);
+                  setStatusDraft(detail.status);
+                  setSupersedesDraft(detail.supersedes ?? []);
+                } catch (e) {
+                  setError(String(e));
+                }
+              })();
+            }}
+          />
+        )}
+
+        {pane === "replay" && (
+          <ReplayPane
+            native={native}
+            onHighlightLocks={setGraphHighlightIds}
+            onShowGraph={() => setPane("graph")}
+            onOpenMindwalk={(req) => {
+              setMindwalkEmbedRequest(req);
+              setPane("graph");
+            }}
+          />
+        )}
+
+        {pane === "repos" && (
+          <ReposPane native={native} reloadKey={vaultRoot} />
+        )}
+
+        {pane === "adapters" && (
+          <AdaptersPane
+            native={native}
+            onPromoted={() => void refresh()}
+            onOpenMindwalk={(req) => {
+              setMindwalkEmbedRequest(req);
+              setPane("graph");
+            }}
+          />
+        )}
+
+        {pane === "settings" && (
+          <SettingsPane native={native} onApplied={() => void refresh()} />
+        )}
+      </section>
+    </div>
+  );
+}
+
+export default App;

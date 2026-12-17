@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <rect width="1920" height="1080" fill="#F5EDE0"/>
+  <ellipse cx="960" cy="920" rx="720" ry="120" fill="#E8DDD0"/>
+  <g transform="translate(960 480)">
+    <!-- spine / product pedestal -->
+    <polygon points="-100,200 0,140 100,200 100,280 0,340 -100,280" fill="#241d2b"/>
+    <polygon points="0,140 100,200 100,280 0,340 0,260" fill="#3a3144"/>
+    <polygon points="-100,200 0,140 0,260 -100,280" fill="#1a1520"/>
+    <!-- glowing mark -->
+    <rect x="-28" y="175" width="56" height="64" rx="10 10 14 14" fill="#9B7EBD"/>
+    <rect x="-18" y="188" width="36" height="8" rx="3" fill="#F5EDE0" opacity="0.9"/>
+    <rect x="-18" y="204" width="28" height="8" rx="3" fill="#F5EDE0" opacity="0.7"/>
+    <rect x="-18" y="220" width="32" height="8" rx="3" fill="#F5EDE0" opacity="0.5"/>
+  </g>
+  <text x="960" y="180" text-anchor="middle" font-family="ui-rounded, system-ui, sans-serif" font-size="56" font-weight="700" fill="#241d2b">memspine</text>
+  <text x="960" y="240" text-anchor="middle" font-family="system-ui, sans-serif" font-size="28" fill="#6a6072">local-first decision memory</text>
+</svg>

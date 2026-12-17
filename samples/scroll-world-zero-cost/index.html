@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>memspine — zero-cost scroll-world demo</title>
+  <style>
+    :root, .sw-root {
+      --sw-bg: #F5EDE0;
+      --sw-ink: #241d2b;
+      --sw-ink-soft: #6a6072;
+      --sw-accent: #9B7EBD;
+    }
+    html { scroll-behavior: auto; }
+  </style>
+</head>
+<body id="top">
+  <div id="world"></div>
+  <script src="scrub-engine.js"></script>
+  <script>
+    mountScrollWorld(document.getElementById('world'), {
+      brand: { name: 'memspine', href: '#top' },
+      cta: { label: 'Open vault', href: 'https://github.com/rachitgoyal1991/memspine' },
+      hint: 'scroll to fly in',
+      diveScroll: 1.4,
+      crossfade: 0.18,
+      // Zero-cost: no connector clips — crossfade between dive segments.
+      connectors: [null, null],
+      sections: [
+        {
+          id: 'vault',
+          label: 'Vault',
+          still: 'assets/stills/vault-poster.png',
+          clip: 'assets/vid/vault-dive.mp4',
+          accent: '#8FB98A',
+          scroll: 1.5,
+          linger: 0.35,
+          eyebrow: 'System of record',
+          title: 'Decisions live on disk.',
+          body: 'YAML-frontmatter locks in ~/MemspineVault — not another chat dump.',
+          tags: ['Obsidian-compatible', 'MCP read path', 'Durable'],
+        },
+        {
+          id: 'graph',
+          label: 'Graph',
+          still: 'assets/stills/graph-poster.png',
+          clip: 'assets/vid/graph-dive.mp4',
+          accent: '#9B7EBD',
+          scroll: 1.5,
+          linger: 0.35,
+          eyebrow: 'Force layout',
+          title: 'See how locks connect.',
+          body: 'Vault wikilinks rebuild into a scrollable 2D or 3D decision graph.',
+          tags: ['2D | 3D', 'Node budget', 'CBM void'],
+        },
+        {
+          id: 'finale',
+          label: 'Product',
+          still: 'assets/stills/finale-poster.png',
+          clip: 'assets/vid/finale-dive.mp4',
+          accent: '#241d2b',
+          scroll: 1.6,
+          linger: 0.4,
+          eyebrow: 'Local-first',
+          title: 'One spine for every repo.',
+          body: 'Agents consult locks before inventing policy. You keep the keys.',
+          tags: ['Tauri', 'Zero cloud lock-in'],
+          cta: {
+            primary: { label: 'Run npm run tauri dev', href: 'https://github.com/rachitgoyal1991/memspine' },
+            secondary: { label: 'Zero-cost path README', href: 'README.md' },
+          },
+        },
+      ],
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,305 @@
+/* Post-scroll landing tail — memspine devtool palette (taste-skill: cold, not beige+brass) */
+
+.landing-tail {
+  position: relative;
+  z-index: 2;
+  background: #f4f6f8;
+  color: #1a2330;
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+}
+
+.landing-tail__inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 clamp(18px, 5vw, 48px);
+}
+
+.landing-logos {
+  padding: 56px 0 48px;
+  border-top: 1px solid #d5dce3;
+}
+
+.landing-logos__label {
+  margin: 0 0 28px;
+  text-align: center;
+  font-size: 0.875rem;
+  color: #5c6b7a;
+}
+
+.landing-logos__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 28px 24px;
+  place-items: center;
+  opacity: 0.78;
+}
+
+@media (min-width: 640px) {
+  .landing-logos__grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.landing-logos__grid img {
+  height: 28px;
+  width: auto;
+  max-width: 120px;
+}
+
+.landing-features {
+  padding: 32px 0 72px;
+  display: grid;
+  gap: 20px;
+}
+
+@media (min-width: 768px) {
+  .landing-features {
+    grid-template-columns: 1.15fr 0.85fr;
+    grid-template-rows: auto auto;
+    gap: 20px;
+  }
+
+  .landing-feature--wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.landing-feature {
+  border-radius: 16px;
+  padding: 28px 28px 32px;
+  background: #fff;
+  border: 1px solid #d5dce3;
+  overflow: hidden;
+  position: relative;
+}
+
+.landing-feature--wide {
+  min-height: 220px;
+  display: grid;
+  align-content: end;
+  background:
+    linear-gradient(180deg, transparent 35%, rgba(15, 20, 25, 0.88) 100%),
+    url("https://picsum.photos/seed/memspine-vault-markdown/1200/640") center / cover no-repeat;
+  border-color: #2a3341;
+  color: #e7ecf3;
+}
+
+.landing-feature--graph {
+  background:
+    linear-gradient(135deg, rgba(61, 154, 139, 0.12), rgba(26, 35, 48, 0.04)),
+    url("https://picsum.photos/seed/memspine-graph-nodes/800/600") center / cover no-repeat;
+  color: #1a2330;
+}
+
+.landing-feature--replay {
+  background:
+    linear-gradient(160deg, rgba(15, 20, 25, 0.06), rgba(61, 154, 139, 0.14)),
+    url("https://picsum.photos/seed/memspine-session-city/800/600") center / cover no-repeat;
+}
+
+.landing-feature h2 {
+  margin: 0 0 10px;
+  font-size: clamp(1.25rem, 2.5vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  position: relative;
+  z-index: 1;
+}
+
+.landing-feature p {
+  margin: 0;
+  font-size: 0.98rem;
+  line-height: 1.55;
+  color: #5c6b7a;
+  max-width: 42ch;
+  position: relative;
+  z-index: 1;
+}
+
+.landing-feature--wide p {
+  color: #c5ced8;
+}
+
+.landing-cta {
+  padding: 48px 0 80px;
+  text-align: center;
+}
+
+.landing-cta h2 {
+  margin: 0 0 12px;
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.landing-cta p {
+  margin: 0 auto 24px;
+  max-width: 36ch;
+  color: #5c6b7a;
+  line-height: 1.5;
+}
+
+.landing-cta__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+}
+
+.landing-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 13px 24px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.2s;
+  white-space: nowrap;
+}
+
+.landing-btn:active {
+  transform: scale(0.98);
+}
+
+.landing-btn--primary {
+  background: #1a2330;
+  color: #f4f6f8;
+}
+
+.landing-btn--primary:hover {
+  transform: translateY(-2px);
+}
+
+.landing-btn--ghost {
+  border: 1.5px solid #c5ced8;
+  color: #1a2330;
+}
+
+.landing-btn--ghost:hover {
+  transform: translateY(-2px);
+}
+
+.landing-footer {
+  padding: 24px 0 calc(40px + env(safe-area-inset-bottom));
+  border-top: 1px solid #d5dce3;
+  font-size: 0.82rem;
+  color: #5c6b7a;
+  text-align: center;
+}
+
+.landing-app-link {
+  position: fixed;
+  bottom: 26px;
+  left: clamp(18px, 5vw, 64px);
+  z-index: 55;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #0f1419 92%, transparent);
+  color: #e7ecf3;
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid color-mix(in srgb, #3d9a8b 35%, transparent);
+  box-shadow: 0 8px 28px color-mix(in srgb, #0f1419 25%, transparent);
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.landing-app-link:hover {
+  transform: translateY(-2px);
+  border-color: #3d9a8b;
+}
+
+/* Tail reveal (IntersectionObserver adds .is-visible) */
+.landing-reveal {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.55s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.landing-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (max-width: 860px) {
+  .landing-app-link {
+    bottom: calc(20px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .landing-app-link:hover {
+    transform: translateX(-50%) translateY(-2px);
+  }
+
+  .sw-hint {
+    display: none !important;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .landing-tail {
+    background: #0f1419;
+    color: #e7ecf3;
+  }
+
+  .landing-logos {
+    border-top-color: #2a3341;
+  }
+
+  .landing-logos__label {
+    color: #8b97a8;
+  }
+
+  .landing-logos__grid img {
+    filter: brightness(0) invert(1);
+    opacity: 0.82;
+  }
+
+  .landing-feature {
+    background: #161b22;
+    border-color: #2a3341;
+  }
+
+  .landing-feature p {
+    color: #8b97a8;
+  }
+
+  .landing-cta p,
+  .landing-footer {
+    color: #8b97a8;
+  }
+
+  .landing-footer {
+    border-top-color: #2a3341;
+  }
+
+  .landing-btn--ghost {
+    border-color: #3a4555;
+    color: #e7ecf3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-btn:hover,
+  .landing-app-link:hover {
+    transform: none;
+  }
+
+  .landing-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
