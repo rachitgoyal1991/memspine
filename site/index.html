@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>memspine: memory for agents that keep forgetting what you agreed on</title>
+    <meta
+      name="description"
+      content="memspine keeps your decisions as markdown locks in a local, Obsidian-compatible vault, and lets Claude, Cursor and other agents read them over MCP before they invent policy."
+    />
+    <meta name="theme-color" content="#0a0d12" />
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="memspine: a local-first decision OS for AI agents" />
+    <meta
+      property="og:description"
+      content="Lock in decisions once. Agents read them over MCP before they invent policy."
+    />
+    <meta property="og:image" content="https://rachitgoyal1991.github.io/memspine/assets/og.png" />
+    <meta property="og:url" content="https://rachitgoyal1991.github.io/memspine/" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="nav" id="top">
+      <div class="nav__inner wrap">
+        <a class="brand" href="#top" aria-label="memspine home">
+          <svg class="brand__mark" viewBox="0 0 40 36" aria-hidden="true">
+            <rect x="0" y="8" width="5" height="20" rx="2.5" />
+            <rect x="9" y="0" width="5" height="36" rx="2.5" />
+            <rect x="18" y="10" width="5" height="16" rx="2.5" />
+            <rect x="27" y="3" width="5" height="30" rx="2.5" />
+            <rect x="35" y="11" width="5" height="14" rx="2.5" />
+          </svg>
+          memspine
+        </a>
+        <nav class="nav__links" aria-label="Primary">
+          <a href="#how">How it works</a>
+          <a href="#features">Features</a>
+          <a href="#mcp">MCP</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <div class="nav__actions">
+          <a class="btn btn--ghost btn--sm" href="https://github.com/rachitgoyal1991/memspine" rel="noopener">
+            <svg viewBox="0 0 16 16" aria-hidden="true" class="icon"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+            GitHub
+          </a>
+          <a class="btn btn--primary btn--sm" href="#download">Download</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- HERO -->
+      <section class="hero">
+        <div class="hero__glow" aria-hidden="true"></div>
+        <div class="wrap hero__inner">
+          <a class="pill" href="https://github.com/rachitgoyal1991/memspine/releases/tag/v0.1.0" rel="noopener">
+            <span class="pill__tag">New</span> v0.1.0, the first public release <span aria-hidden="true">→</span>
+          </a>
+          <h1 class="hero__title">
+            Memory for agents that keep forgetting <span class="grad">what you agreed on.</span>
+          </h1>
+          <p class="hero__sub">
+            memspine keeps your decisions as markdown <em>locks</em> in a local, Obsidian-compatible vault, and lets
+            Claude, Cursor and other agents read them over MCP before they invent policy.
+          </p>
+          <div class="hero__cta">
+            <a class="btn btn--primary btn--lg" href="https://github.com/rachitgoyal1991/memspine/releases/latest/download/memspine_0.1.0_aarch64.dmg">
+              <svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><path d="M16.37 1.43c0 1.14-.42 2.2-1.24 3.02-.86.87-1.9 1.37-3 1.28-.14-1.1.4-2.24 1.2-3.06.86-.87 2.06-1.42 3.04-1.24ZM20.5 17.2c-.55 1.27-.82 1.84-1.53 2.96-.99 1.56-2.39 3.5-4.12 3.51-1.54.02-1.94-1-4.03-.99-2.09.01-2.53 1.01-4.07.99-1.73-.02-3.05-1.77-4.04-3.33C-.07 15.98-.36 10.9 1.4 8.2c1.25-1.92 3.22-3.04 5.07-3.04 1.89 0 3.08 1.04 4.64 1.04 1.52 0 2.44-1.04 4.63-1.04 1.65 0 3.4.9 4.64 2.45-4.08 2.24-3.42 8.07.12 9.59Z"/></svg>
+              Download for macOS
+            </a>
+            <a class="btn btn--ghost btn--lg" href="https://github.com/rachitgoyal1991/memspine" rel="noopener">View on GitHub</a>
+          </div>
+          <p class="hero__meta">Free and open source (MIT) · Apple Silicon · Local-first, no account</p>
+
+          <div class="hero__shot">
+            <figure class="window window--hero">
+              <div class="window__bar"><i></i><i></i><i></i><span>memspine · ~/MemspineVault</span></div>
+              <img
+                src="assets/screens/locks.jpg"
+                width="2000"
+                height="1250"
+                alt="memspine's Locks pane showing a locked decision, 'Cursor pagination for list endpoints', with its status and the locks it supersedes"
+              />
+            </figure>
+            <div class="term term--float" aria-label="Example MCP call from an agent">
+              <div class="term__bar"><i></i><i></i><i></i><span>agent → memspine MCP</span></div>
+<pre><code><span class="t-dim">→</span> <span class="t-fn">query_locks</span> <span class="t-dim">{"query": "pagination"}</span>
+<span class="t-dim">←</span> <span class="t-key">"id"</span>: <span class="t-str">"api-pagination-v2"</span>
+  <span class="t-key">"title"</span>: <span class="t-str">"Cursor pagination for list endpoints"</span>
+  <span class="t-key">"status"</span>: <span class="t-ok">"locked"</span></code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROBLEM -->
+      <section class="section problem">
+        <div class="wrap">
+          <p class="eyebrow">The problem</p>
+          <h2 class="h2">Your agents have amnesia.</h2>
+          <p class="lead">
+            Every new session starts from zero. The decisions you made last week live in a chat log nobody will
+            reread, so agents keep proposing the thing you already rejected.
+          </p>
+          <div class="cards cards--3">
+            <article class="card">
+              <span class="card__icon" aria-hidden="true">↺</span>
+              <h3>Decisions get re-litigated</h3>
+              <p>“Should we use offset pagination?” You answered that. Your agent doesn't know.</p>
+            </article>
+            <article class="card">
+              <span class="card__icon" aria-hidden="true">≋</span>
+              <h3>Chat history isn't a record</h3>
+              <p>Transcripts are long, noisy and unsearchable. They're a diary, not a source of truth.</p>
+            </article>
+            <article class="card">
+              <span class="card__icon" aria-hidden="true">⇄</span>
+              <h3>Rules drift across repos</h3>
+              <p>Each repo grows its own conventions, and agents can't tell which ones still apply.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- HOW IT WORKS -->
+      <section class="section" id="how">
+        <div class="wrap">
+          <p class="eyebrow">How it works</p>
+          <h2 class="h2">Lock it once. Agents check first.</h2>
+          <ol class="steps">
+            <li class="step">
+              <span class="step__num">1</span>
+              <h3>Lock the decision</h3>
+              <p>A lock is a markdown file with YAML frontmatter in <code>~/MemspineVault/locks/</code>. Plain text, yours forever.</p>
+<pre class="code"><code><span class="t-dim">---</span>
+<span class="t-key">id</span>: api-pagination-v2
+<span class="t-key">title</span>: Cursor pagination for list endpoints
+<span class="t-key">status</span>: <span class="t-ok">locked</span>
+<span class="t-key">repos</span>: [acme-api, acme-web]
+<span class="t-key">supersedes</span>: [api-pagination-v1]
+<span class="t-dim">---</span>
+All list endpoints use opaque cursors.</code></pre>
+            </li>
+            <li class="step">
+              <span class="step__num">2</span>
+              <h3>Connect your agent</h3>
+              <p>memspine ships a local MCP server. One command adds it to Claude Code; Cursor takes a JSON snippet.</p>
+<pre class="code"><code><span class="t-dim">$</span> claude mcp add memspine -- \
+    node ~/memspine/mcp/dist/index.js</code></pre>
+            </li>
+            <li class="step">
+              <span class="step__num">3</span>
+              <h3>Agents check before inventing</h3>
+              <p>Before proposing API, auth or process changes, the agent calls <code>query_locks</code> and follows what's locked.</p>
+<pre class="code"><code><span class="t-dim">→</span> <span class="t-fn">query_locks</span> {"query": "pagination",
+               "status": "locked"}
+<span class="t-dim">←</span> <span class="t-ok">2 locks</span> · api-pagination-v2,
+            web-state-v1</code></pre>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- FEATURES -->
+      <section class="section" id="features">
+        <div class="wrap">
+          <p class="eyebrow">Features</p>
+          <h2 class="h2">One pane for every decision.</h2>
+
+          <div class="feature">
+            <div class="feature__text">
+              <h3>Decision locks with a lifecycle</h3>
+              <p>
+                Every decision is <strong>proposed</strong>, <strong>locked</strong> or <strong>superseded</strong>.
+                Replace an old call with a new one and memspine keeps the link, so nobody resurrects the old rule.
+              </p>
+              <ul class="ticks">
+                <li>Full-text search over titles, bodies and tags</li>
+                <li>Supersede picker keeps history intact</li>
+                <li>Obsidian-compatible markdown on disk</li>
+              </ul>
+            </div>
+            <figure class="window">
+              <div class="window__bar"><i></i><i></i><i></i><span>Locks · search “pagination”</span></div>
+              <img src="assets/screens/search.jpg" width="2000" height="1250" loading="lazy" alt="Searching locks for pagination: the current cursor decision is locked and the old offset decision is marked superseded" />
+            </figure>
+          </div>
+
+          <div class="feature feature--flip">
+            <div class="feature__text">
+              <h3>See how decisions connect</h3>
+              <p>
+                memspine builds a graph from your locks and <code>[[wikilinks]]</code>. Filter by status, repo or edge
+                type, and switch between 2D and 3D.
+              </p>
+              <ul class="ticks">
+                <li>Supersedes and wikilink edges</li>
+                <li>Node budget keeps big vaults fast</li>
+                <li>Click any node to open the lock</li>
+              </ul>
+            </div>
+            <div class="stack">
+              <figure class="window">
+                <div class="window__bar"><i></i><i></i><i></i><span>Graph · 2D</span></div>
+                <img src="assets/screens/graph2d.jpg" width="2000" height="1250" loading="lazy" alt="2D graph of decision locks with labels and filters" />
+              </figure>
+              <figure class="window window--inset">
+                <div class="window__bar"><i></i><i></i><i></i><span>Graph · 3D</span></div>
+                <img src="assets/screens/graph3d.jpg" width="2000" height="1250" loading="lazy" alt="3D glowing graph of decision locks" />
+              </figure>
+            </div>
+          </div>
+
+          <div class="feature">
+            <div class="feature__text">
+              <h3>An inbox, not a firehose</h3>
+              <p>
+                Adapters scan design grills, <code>AGENTS.md</code> files and agent transcripts for candidate decisions.
+                Nothing is auto-ingested: you review each one and promote it to a lock.
+              </p>
+              <ul class="ticks">
+                <li>Grill sessions, AGENTS.md, transcripts</li>
+                <li>Promote as proposed or locked, or dismiss</li>
+                <li>Re-scans refresh stale stubs</li>
+              </ul>
+            </div>
+            <figure class="window">
+              <div class="window__bar"><i></i><i></i><i></i><span>Adapters · Inbox</span></div>
+              <img src="assets/screens/inbox.jpg" width="2000" height="1250" loading="lazy" alt="Adapters pane with an inbox item ready to promote to a lock" />
+            </figure>
+          </div>
+
+          <div class="feature feature--flip">
+            <div class="feature__text">
+              <h3>Replay how you got here</h3>
+              <p>
+                Step through a design session decision by decision, with the locks each step touched and the code
+                files it mentioned, so the “why” travels with the “what”.
+              </p>
+              <ul class="ticks">
+                <li>Per-step and whole-session code footprint</li>
+                <li>Jump from a step to its locks on the graph</li>
+              </ul>
+            </div>
+            <figure class="window">
+              <div class="window__bar"><i></i><i></i><i></i><span>Replay</span></div>
+              <img src="assets/screens/replay.jpg" width="2000" height="1250" loading="lazy" alt="Replay pane stepping through a design session with its code footprint" />
+            </figure>
+          </div>
+
+          <div class="feature">
+            <div class="feature__text">
+              <h3>Every repo, one spine</h3>
+              <p>
+                Tag a lock with the repos it applies to. Each repo gets its own view of overlay notes and the decisions
+                that govern it.
+              </p>
+              <ul class="ticks">
+                <li>Repos come from folders and lock tags</li>
+                <li>Per-repo overlay notes</li>
+              </ul>
+            </div>
+            <figure class="window">
+              <div class="window__bar"><i></i><i></i><i></i><span>Repos · acme-api</span></div>
+              <img src="assets/screens/repos.jpg" width="2000" height="1250" loading="lazy" alt="Repos pane showing acme-api's overlay note and decision locks" />
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- MCP -->
+      <section class="section mcp" id="mcp">
+        <div class="wrap mcp__grid">
+          <div>
+            <p class="eyebrow">For agents</p>
+            <h2 class="h2">A read path, not another chat dump.</h2>
+            <p class="lead">
+              memspine's MCP server runs locally over stdio and points at your vault. Locks are authority; the inbox
+              and notes are context.
+            </p>
+            <table class="tools">
+              <thead><tr><th>Tool</th><th>What it returns</th></tr></thead>
+              <tbody>
+                <tr><td><code>query_locks</code></td><td>Search locks; prefer <code>status: locked</code></td></tr>
+                <tr><td><code>get_lock</code></td><td>One lock by id, in full</td></tr>
+                <tr><td><code>query_inbox</code></td><td>Candidate decisions awaiting review</td></tr>
+                <tr><td><code>get_inbox_item</code></td><td>One inbox item</td></tr>
+                <tr><td><code>query_notes</code></td><td>Search vault notes</td></tr>
+                <tr><td><code>get_note</code></td><td>One note by id</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="setup">
+            <div class="tabs" role="tablist" aria-label="Setup instructions">
+              <button role="tab" aria-selected="true" aria-controls="tab-claude" id="t-claude">Claude Code</button>
+              <button role="tab" aria-selected="false" aria-controls="tab-cursor" id="t-cursor" tabindex="-1">Cursor</button>
+            </div>
+            <div class="tabpanel" role="tabpanel" id="tab-claude" aria-labelledby="t-claude">
+              <div class="code-block">
+                <button class="copy" data-copy="git clone https://github.com/rachitgoyal1991/memspine.git
+cd memspine/mcp && npm install && npm run build
+claude mcp add memspine -- node &quot;$PWD/dist/index.js&quot;">Copy</button>
+<pre class="code"><code><span class="t-dim"># build the server once</span>
+git clone https://github.com/rachitgoyal1991/memspine.git
+cd memspine/mcp &amp;&amp; npm install &amp;&amp; npm run build
+
+<span class="t-dim"># add it to Claude Code</span>
+claude mcp add memspine -- node "$PWD/dist/index.js"</code></pre>
+              </div>
+            </div>
+            <div class="tabpanel" role="tabpanel" id="tab-cursor" aria-labelledby="t-cursor" hidden>
+              <div class="code-block">
+                <button class="copy" data-copy='{
+  "mcpServers": {
+    "memspine": {
+      "command": "node",
+      "args": ["/absolute/path/to/memspine/mcp/dist/index.js"]
+    }
+  }
+}'>Copy</button>
+<pre class="code"><code><span class="t-dim">// ~/.cursor/mcp.json</span>
+{
+  <span class="t-key">"mcpServers"</span>: {
+    <span class="t-key">"memspine"</span>: {
+      <span class="t-key">"command"</span>: <span class="t-str">"node"</span>,
+      <span class="t-key">"args"</span>: [<span class="t-str">"/absolute/path/to/memspine/mcp/dist/index.js"</span>]
+    }
+  }
+}</code></pre>
+              </div>
+            </div>
+            <p class="note">The vault defaults to <code>~/MemspineVault</code>. Set <code>MEMSPINE_VAULT</code> to use another folder. If the server isn't connected, agents simply skip the check.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRINCIPLES -->
+      <section class="section">
+        <div class="wrap">
+          <div class="cards cards--3 principles">
+            <article class="card">
+              <h3>Local-first</h3>
+              <p>Your vault is a folder of markdown on your disk. No account, no server, no telemetry.</p>
+            </article>
+            <article class="card">
+              <h3>Yours in plain text</h3>
+              <p>Open it in Obsidian, grep it, commit it to git. memspine never locks you in.</p>
+            </article>
+            <article class="card">
+              <h3>Humans decide</h3>
+              <p>Adapters suggest, people promote. Agents read the result; they don't write the rules.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="section" id="faq">
+        <div class="wrap faq">
+          <div>
+            <p class="eyebrow">FAQ</p>
+            <h2 class="h2">Questions, answered.</h2>
+          </div>
+          <div class="faq__list">
+            <details>
+              <summary>Does memspine send my decisions anywhere?</summary>
+              <p>No. The app reads and writes markdown files in your vault folder, and the MCP server talks to your agent locally over stdio.</p>
+            </details>
+            <details>
+              <summary>Do I need Obsidian?</summary>
+              <p>No. The vault is Obsidian-compatible, so you can open it there if you like, but memspine works on its own.</p>
+            </details>
+            <details>
+              <summary>Which agents work with it?</summary>
+              <p>Any MCP client. Setup is documented for Claude Code and Cursor; others that support stdio MCP servers should work the same way.</p>
+            </details>
+            <details>
+              <summary>Which platforms are supported?</summary>
+              <p>v0.1.0 ships a macOS build for Apple Silicon. It isn't notarized yet, so right-click the app and choose Open the first time. Windows and Linux can build from source with Tauri but are untested so far; <a href="https://github.com/rachitgoyal1991/memspine/issues/2">help is welcome</a>.</p>
+            </details>
+            <details>
+              <summary>How is a lock different from a note or an ADR?</summary>
+              <p>A lock is a short, current, machine-readable rule with a status. Notes are context. ADRs and code docs stay where they are; locks can link to them instead of copying them.</p>
+            </details>
+            <details>
+              <summary>Is it free?</summary>
+              <p>Yes. memspine is open source under the MIT license.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- CTA -->
+      <section class="section cta" id="download">
+        <div class="wrap cta__inner">
+          <h2 class="h2">Give your agents a memory.</h2>
+          <p class="lead">Download the app, point your agent at the vault, and stop re-explaining decisions.</p>
+          <div class="hero__cta">
+            <a class="btn btn--primary btn--lg" href="https://github.com/rachitgoyal1991/memspine/releases/latest/download/memspine_0.1.0_aarch64.dmg">Download for macOS</a>
+            <a class="btn btn--ghost btn--lg" href="https://github.com/rachitgoyal1991/memspine" rel="noopener">Star on GitHub</a>
+          </div>
+          <p class="hero__meta">
+            v0.1.0 · Apple Silicon · <a href="https://github.com/rachitgoyal1991/memspine/releases">All releases</a> ·
+            <a href="https://github.com/rachitgoyal1991/memspine#dev">Build from source</a>
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer__inner">
+        <div>
+          <a class="brand" href="#top">
+            <svg class="brand__mark" viewBox="0 0 40 36" aria-hidden="true">
+              <rect x="0" y="8" width="5" height="20" rx="2.5" />
+              <rect x="9" y="0" width="5" height="36" rx="2.5" />
+              <rect x="18" y="10" width="5" height="16" rx="2.5" />
+              <rect x="27" y="3" width="5" height="30" rx="2.5" />
+              <rect x="35" y="11" width="5" height="14" rx="2.5" />
+            </svg>
+            memspine
+          </a>
+          <p class="footer__by">Built by <a href="https://github.com/rachitgoyal1991">Rachit Goyal</a>. MIT licensed.</p>
+        </div>
+        <nav class="footer__links" aria-label="Footer">
+          <a href="https://github.com/rachitgoyal1991/memspine">GitHub</a>
+          <a href="https://github.com/rachitgoyal1991/memspine/releases">Releases</a>
+          <a href="https://github.com/rachitgoyal1991/memspine/blob/main/CHANGELOG.md">Changelog</a>
+          <a href="https://github.com/rachitgoyal1991/memspine/blob/main/CONTRIBUTING.md">Contributing</a>
+          <a href="https://github.com/rachitgoyal1991/memspine/issues">Issues</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script src="main.js" defer></script>
+  </body>
+</html>

@@ -7,8 +7,6 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "landing:assets": "bash scripts/generate-landing-assets.sh",
-    "landing:build": "npm run landing:assets",
     "test": "vitest run",
     "tauri": "tauri"
   },
