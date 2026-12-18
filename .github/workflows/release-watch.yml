@@ -1,0 +1,86 @@
+name: Release watch
+
+# When a "Release builds" run ends badly, check whether the release really lacks installers.
+# If it does, re-run the failed jobs (at most twice). If every installer is attached anyway
+# (a runner can go silent after uploading), say so instead of leaving a red mark to puzzle over.
+# Run it by hand with a run id to check an old run; dry_run only reports what it would do.
+on:
+  workflow_run:
+    workflows: ["Release builds"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Id of the "Release builds" run to check'
+        required: true
+      tag:
+        description: "Release tag to check (default: taken from the run title)"
+        required: false
+      dry_run:
+        description: Only report, never re-run
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Look at the run
+        id: run
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            id="${{ github.event.workflow_run.id }}"
+            dry="false"
+          else
+            id="${{ github.event.inputs.run_id }}"
+            dry="${{ github.event.inputs.dry_run }}"
+          fi
+          gh run view "$id" --json conclusion,attempt,displayTitle,status > run.json
+          conclusion=$(jq -r .conclusion run.json)
+          attempt=$(jq -r .attempt run.json)
+          title=$(jq -r .displayTitle run.json)
+          tag="${{ github.event.inputs.tag }}"
+          [ -n "$tag" ] || tag="${title#Release builds }"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "conclusion=$conclusion" >> "$GITHUB_OUTPUT"
+          echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "dry=$dry" >> "$GITHUB_OUTPUT"
+          echo "run $id: $conclusion on attempt $attempt, release tag $tag, dry run $dry"
+
+      - name: Nothing to do when the run succeeded
+        if: steps.run.outputs.conclusion == 'success'
+        run: echo "The run succeeded."
+
+      - name: Decide
+        if: steps.run.outputs.conclusion != 'success'
+        env:
+          RUN_ID: ${{ steps.run.outputs.id }}
+          ATTEMPT: ${{ steps.run.outputs.attempt }}
+          TAG: ${{ steps.run.outputs.tag }}
+          DRY: ${{ steps.run.outputs.dry }}
+        run: |
+          if scripts/check-release-assets.sh "$TAG"; then
+            echo "::notice::The run ended '${{ steps.run.outputs.conclusion }}' but every installer is attached to $TAG, so no re-run is needed. A runner probably went silent after uploading."
+            exit 0
+          fi
+          if [ "$ATTEMPT" -ge 3 ]; then
+            echo "::error::Installers are still missing from $TAG after $ATTEMPT attempts. Look at run $RUN_ID."
+            exit 1
+          fi
+          if [ "$DRY" = "true" ]; then
+            echo "::notice::Dry run: would re-run the failed jobs of run $RUN_ID (attempt $ATTEMPT of 3)."
+            exit 0
+          fi
+          echo "Re-running the failed jobs of run $RUN_ID (attempt $ATTEMPT of 3)"
+          gh run rerun "$RUN_ID" --failed

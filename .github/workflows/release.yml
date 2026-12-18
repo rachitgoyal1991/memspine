@@ -1,5 +1,8 @@
 name: Release builds
 
+# The run title carries the tag so release-watch.yml can tell which release a run was for.
+run-name: Release builds ${{ github.event.inputs.tag || github.ref_name }}
+
 # Builds the desktop app for Linux, Windows and macOS Intel and attaches the installers to a
 # GitHub release. Run it by hand (Actions -> Release builds -> Run workflow) and
 # give it the tag of an existing release, e.g. v0.1.0, or push a v* tag.
@@ -36,10 +39,15 @@ jobs:
           - os: macos-15-intel
             label: macos
             bundles: dmg
+            timeout: 25
           - os: macos-latest
             label: macos
             bundles: dmg
+            # Normally 2 to 3 minutes. The runner has gone silent for 15 minutes twice after
+            # uploading the DMG, so cut that wait short; release-watch.yml re-runs it.
+            timeout: 10
     runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.timeout || 45 }}
     steps:
       - uses: actions/checkout@v7
 
