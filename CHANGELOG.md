@@ -17,6 +17,20 @@ App release: create and edit locks without leaving the app. Installers for macOS
 - The graph canvas is sized to its panel instead of the window, so it is no longer off-centre or clipped
 - The sidebar and page favicon use the new logo
 
+## memspine-mcp 0.1.3 (unreleased)
+
+MCP server only.
+
+### Added
+- `query_locks` accepts `repo` (exact match on a lock's `repos`) and `limit`
+- `get_lock` returns `repos`, `supersedes`, `superseded_by`, `created` and `updated`, so an agent can follow a replaced decision to the one that replaced it
+- `query_locks` results include `repos` and `supersedes`; `query_inbox` and `query_notes` accept `limit`
+- Search responses include `total` and `truncated`
+
+### Changed
+- Searches return at most 25 results by default (was unlimited), with locked decisions first, then proposed, then superseded
+- A test suite (`npm test` in `mcp/`) runs the server over stdio against a throwaway vault
+
 ## memspine-mcp 0.1.2 (2026-12-18)
 
 MCP server only. Install with `npx -y memspine-mcp`, or use the `memspine.mcpb` bundle on the [mcp-v0.1.2 release](https://github.com/rachitgoyal1991/memspine/releases/tag/mcp-v0.1.2).

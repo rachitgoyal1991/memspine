@@ -57,11 +57,52 @@ function listMdInDir(
   return out.sort((a, b) => a.title.localeCompare(b.title));
 }
 
+/** Inline YAML list, e.g. `repos: [my-api, "my-web"]` -> ["my-api", "my-web"]. */
+function listField(front: string, key: string): string[] {
+  const raw = field(front, key);
+  if (!raw) return [];
+  const inner = raw.trim().replace(/^\[/, "").replace(/\]$/, "");
+  return inner
+    .split(",")
+    .map((x) => x.trim().replace(/^"|"$/g, ""))
+    .filter(Boolean);
+}
+
+const STATUS_RANK: Record<string, number> = { locked: 0, proposed: 1, superseded: 2 };
+
+const DEFAULT_LIMIT = 25;
+
+/** Cap a result list and say whether anything was cut, so agents know to narrow the query. */
+function page<T>(hits: T[], limit: number | undefined) {
+  const cap = limit ?? DEFAULT_LIMIT;
+  return { items: hits.slice(0, cap), total: hits.length, truncated: hits.length > cap };
+}
+
+const limitSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(100)
+  .optional()
+  .describe(
+    `Maximum results to return, 1 to 100 (default ${DEFAULT_LIMIT}). The response includes "total" and "truncated" so you can tell when results were cut; narrow the query instead of raising the limit when you can.`,
+  );
+
 function listLocks() {
-  return listMdInDir("locks").map((item) => ({
-    ...item,
-    status: field(item.front, "status") ?? "proposed",
-  }));
+  return listMdInDir("locks")
+    .map((item) => ({
+      ...item,
+      status: field(item.front, "status") ?? "proposed",
+      repos: listField(item.front, "repos"),
+      supersedes: listField(item.front, "supersedes"),
+      created: field(item.front, "created"),
+      updated: field(item.front, "updated"),
+    }))
+    // Binding decisions first, then drafts, then replaced ones; title order within a group.
+    .sort(
+      (a, b) =>
+        (STATUS_RANK[a.status] ?? 1) - (STATUS_RANK[b.status] ?? 1) || a.title.localeCompare(b.title),
+    );
 }
 
 function listInbox() {
@@ -85,12 +126,12 @@ const READ_ONLY = {
 
 const server = new McpServer({
   name: "memspine",
-  version: "0.1.2",
+  version: "0.1.3",
 });
 
 server.tool(
   "query_locks",
-  "Search the user's decision locks: durable, human-approved decisions (API shape, auth, process, conventions) stored as markdown in the local memspine vault. Call this BEFORE proposing or inventing policy, to check whether the question is already settled. Matching is a case-insensitive substring search over id, title, status and body (not fuzzy or semantic), so use short distinctive keywords. Returns JSON {vault, count, locks[]} where each lock has id, title, status, path and a 500-character excerpt; count 0 means nothing matched, not an error. Only status \"locked\" is binding; \"proposed\" is a draft and \"superseded\" was replaced by a newer lock. Read-only: never changes the vault. Use get_lock to read a full lock; use query_notes for non-binding notes. If this server is unavailable, carry on with the task.",
+  "Search the user's decision locks: durable, human-approved decisions (API shape, auth, process, conventions) stored as markdown in the local memspine vault. Call this BEFORE proposing or inventing policy, to check whether the question is already settled. Matching is a case-insensitive substring search over id, title, status and body (not fuzzy or semantic), so use short distinctive keywords. Returns JSON {vault, count, total, truncated, locks[]} where each lock has id, title, status, repos, supersedes, path and a 500-character excerpt. Results list locked decisions first, then proposed, then superseded. count is how many are returned, total how many matched, and truncated is true when the limit cut the list; count 0 means nothing matched, not an error. Filter by repo to see only decisions that apply to one codebase. Only status \"locked\" is binding; \"proposed\" is a draft and \"superseded\" was replaced by a newer lock. Read-only: never changes the vault. Use get_lock to read a full lock; use query_notes for non-binding notes. If this server is unavailable, carry on with the task.",
   {
     query: z
       .string()
@@ -99,16 +140,25 @@ server.tool(
       .enum(["locked", "proposed", "superseded", "any"])
       .optional()
       .describe("Restrict to one lifecycle status. Use \"locked\" for binding decisions. Defaults to \"any\", which also returns drafts and superseded locks."),
+    repo: z
+      .string()
+      .optional()
+      .describe(
+        "Only locks tagged with this repo name (exact match on the lock's repos list, e.g. \"my-api\"). Omit to search every repo. Locks with an empty repos list apply to no specific repo and are excluded when this is set.",
+      ),
+    limit: limitSchema,
   },
   READ_ONLY,
-  async ({ query, status }) => {
+  async ({ query, status, repo, limit }) => {
     const q = query.toLowerCase();
     const want = status ?? "any";
-    const hits = listLocks().filter((l) => {
+    const all = listLocks().filter((l) => {
       if (want !== "any" && l.status !== want) return false;
+      if (repo && !l.repos.includes(repo)) return false;
       const hay = `${l.id} ${l.title} ${l.status} ${l.body}`.toLowerCase();
       return hay.includes(q);
     });
+    const { items: hits, total, truncated } = page(all, limit);
     return {
       content: [
         {
@@ -117,10 +167,14 @@ server.tool(
             {
               vault: vaultRoot(),
               count: hits.length,
+              total,
+              truncated,
               locks: hits.map((h) => ({
                 id: h.id,
                 title: h.title,
                 status: h.status,
+                repos: h.repos,
+                supersedes: h.supersedes,
                 path: h.path,
                 excerpt: h.body.trim().slice(0, 500),
               })),
@@ -136,7 +190,7 @@ server.tool(
 
 server.tool(
   "get_lock",
-  "Fetch the full text of one decision lock by its exact id, as returned by query_locks. Use this after a search hit when the 500-character excerpt is not enough to apply the decision. Returns JSON {id, title, status, path, body}, where body is the complete markdown. If no lock has that id, returns an error result {error: \"not_found\", id, vault}; ids are exact matches, so search with query_locks if unsure. Read-only.",
+  "Fetch the full text of one decision lock by its exact id, as returned by query_locks. Use this after a search hit when the 500-character excerpt is not enough to apply the decision. Returns JSON {id, title, status, repos, supersedes, superseded_by, created, updated, path, body}, where body is the complete markdown, supersedes lists the lock ids this one replaced, and superseded_by lists the lock ids that replaced this one (check it before relying on a lock: if it is not empty, follow the chain to the current decision). If no lock has that id, returns an error result {error: \"not_found\", id, vault}; ids are exact matches, so search with query_locks if unsure. Read-only.",
   {
     id: z.string().describe("Exact lock id from the lock's frontmatter, e.g. \"api-pagination-v1\" (not the title or file path). Get it from a query_locks result."),
   },
@@ -154,6 +208,9 @@ server.tool(
         isError: true,
       };
     }
+    const supersededBy = listLocks()
+      .filter((l) => l.supersedes.includes(lock.id))
+      .map((l) => l.id);
     return {
       content: [
         {
@@ -163,6 +220,11 @@ server.tool(
               id: lock.id,
               title: lock.title,
               status: lock.status,
+              repos: lock.repos,
+              supersedes: lock.supersedes,
+              superseded_by: supersededBy,
+              created: lock.created,
+              updated: lock.updated,
               path: lock.path,
               body: lock.body,
             },
@@ -177,7 +239,7 @@ server.tool(
 
 server.tool(
   "query_inbox",
-  "Search the inbox: candidate decisions captured from agent sessions, AGENTS.md or transcripts that a human has not yet reviewed or promoted to a lock. Use it to see what might soon become policy, never as authority; for binding decisions use query_locks with status \"locked\". Matching is a case-insensitive substring search over id, title, source and body. Returns JSON {vault, authority, count, items[]} with id, title, source, path and a 500-character excerpt; count 0 means no match. Archived inbox items are not searched. Read-only: it never promotes or edits items. Use get_inbox_item for the full text.",
+  "Search the inbox: candidate decisions captured from agent sessions, AGENTS.md or transcripts that a human has not yet reviewed or promoted to a lock. Use it to see what might soon become policy, never as authority; for binding decisions use query_locks with status \"locked\". Matching is a case-insensitive substring search over id, title, source and body. Returns JSON {vault, authority, count, total, truncated, items[]} with id, title, source, path and a 500-character excerpt; count 0 means no match, and truncated is true when the limit cut the list. Archived inbox items are not searched. Read-only: it never promotes or edits items. Use get_inbox_item for the full text.",
   {
     query: z
       .string()
@@ -186,15 +248,17 @@ server.tool(
       .string()
       .optional()
       .describe("Optional exact match on the item's source, i.e. which scanner captured it, e.g. \"grill\", \"agents-md\" or \"transcripts\". Omit to search all sources."),
+    limit: limitSchema,
   },
   READ_ONLY,
-  async ({ query, source }) => {
+  async ({ query, source, limit }) => {
     const q = query.toLowerCase();
-    const hits = listInbox().filter((item) => {
+    const all = listInbox().filter((item) => {
       if (source && item.source !== source) return false;
       const hay = `${item.id} ${item.title} ${item.source} ${item.body}`.toLowerCase();
       return hay.includes(q);
     });
+    const { items: hits, total, truncated } = page(all, limit);
     return {
       content: [
         {
@@ -204,6 +268,8 @@ server.tool(
               vault: vaultRoot(),
               authority: "inbox items are proposed until human promote — not locked policy",
               count: hits.length,
+              total,
+              truncated,
               items: hits.map((h) => ({
                 id: h.id,
                 title: h.title,
@@ -265,17 +331,19 @@ server.tool(
 
 server.tool(
   "query_notes",
-  "Search free-form notes in the vault: background, research and context that supports decisions but is not itself binding. Use it for extra context after checking query_locks, never to decide policy. Matching is a case-insensitive substring search over id, title and body. Returns JSON {vault, count, notes[]} with id, title, path and a 500-character excerpt; count 0 means no match. Read-only. Use get_note for the full text.",
+  "Search free-form notes in the vault: background, research and context that supports decisions but is not itself binding. Use it for extra context after checking query_locks, never to decide policy. Matching is a case-insensitive substring search over id, title and body. Returns JSON {vault, count, total, truncated, notes[]} with id, title, path and a 500-character excerpt; count 0 means no match, and truncated is true when the limit cut the list. Read-only. Use get_note for the full text.",
   {
     query: z.string().describe("Keyword or short phrase, matched case-insensitively as a substring of the note id, title or body. Required; an empty string returns every note."),
+    limit: limitSchema,
   },
   READ_ONLY,
-  async ({ query }) => {
+  async ({ query, limit }) => {
     const q = query.toLowerCase();
-    const hits = listNotes().filter((n) => {
+    const all = listNotes().filter((n) => {
       const hay = `${n.id} ${n.title} ${n.body}`.toLowerCase();
       return hay.includes(q);
     });
+    const { items: hits, total, truncated } = page(all, limit);
     return {
       content: [
         {
@@ -284,6 +352,8 @@ server.tool(
             {
               vault: vaultRoot(),
               count: hits.length,
+              total,
+              truncated,
               notes: hits.map((h) => ({
                 id: h.id,
                 title: h.title,

@@ -97,9 +97,13 @@ Vault: `MEMSPINE_VAULT` or `~/MemspineVault`.
 
 | Tool | Purpose | Authority |
 |------|---------|-----------|
-| `query_locks` | Search locks (prefer `status: locked`) | **Must consult** before inventing policy |
-| `get_lock` | Fetch one lock by id | **Must consult** |
-| `query_inbox` | Search active inbox items | Read-only awareness — not authority until promote |
+| `query_locks` | Search locks. Filter by `status` (prefer `locked`) and `repo`; `limit` caps the list (default 25) | **Must consult** before inventing policy |
+| `get_lock` | Fetch one lock by id, with `repos`, `supersedes` and `superseded_by` so you can follow a decision to its current version | **Must consult** |
+| `query_inbox` | Search active inbox items (`limit` supported) | Read-only awareness — not authority until promote |
 | `get_inbox_item` | Fetch one inbox stub by id | Read-only awareness |
-| `query_notes` | Search vault notes | Supplementary context |
+| `query_notes` | Search vault notes (`limit` supported) | Supplementary context |
 | `get_note` | Fetch one note by id | Supplementary context |
+
+Search results list **locked** decisions first, then proposed, then superseded. Every search response includes `count` (returned), `total` (matched) and `truncated`, so an agent knows when to narrow its query.
+
+Run the tests with `npm test` in `mcp/`.
