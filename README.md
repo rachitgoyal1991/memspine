@@ -19,12 +19,12 @@ Download from the [latest release](https://github.com/rachitgoyal1991/memspine/r
 
 | Platform | File |
 |---|---|
-| macOS, Apple Silicon | `memspine_0.1.1_aarch64.dmg` |
-| macOS, Intel | `memspine_0.1.1_x64.dmg` |
-| Windows, x64 | `memspine_0.1.1_x64-setup.exe` or `memspine_0.1.1_x64_en-US.msi` |
-| Windows, ARM64 | `memspine_0.1.1_arm64-setup.exe` |
-| Linux, x86_64 | `memspine_0.1.1_amd64.AppImage`, `memspine_0.1.1_amd64.deb` or `memspine-0.1.1-1.x86_64.rpm` |
-| Linux, ARM64 | `memspine_0.1.1_aarch64.AppImage`, `memspine_0.1.1_arm64.deb` or `memspine-0.1.1-1.aarch64.rpm` |
+| macOS, Apple Silicon | `memspine_0.1.2_aarch64.dmg` |
+| macOS, Intel | `memspine_0.1.2_x64.dmg` |
+| Windows, x64 | `memspine_0.1.2_x64-setup.exe` or `memspine_0.1.2_x64_en-US.msi` |
+| Windows, ARM64 | `memspine_0.1.2_arm64-setup.exe` |
+| Linux, x86_64 | `memspine_0.1.2_amd64.AppImage`, `memspine_0.1.2_amd64.deb` or `memspine-0.1.2-1.x86_64.rpm` |
+| Linux, ARM64 | `memspine_0.1.2_aarch64.AppImage`, `memspine_0.1.2_arm64.deb` or `memspine-0.1.2-1.aarch64.rpm` |
 
 **macOS:** open the DMG and drag memspine to Applications. The app isn't notarized yet, so macOS will warn on first launch. Right-click the app → **Open**, or run:
 
@@ -34,7 +34,7 @@ xattr -dr com.apple.quarantine /Applications/memspine.app
 
 **Windows:** the installers aren't code-signed yet, so SmartScreen may say "Windows protected your PC". Choose **More info → Run anyway**.
 
-**Linux:** for the AppImage, run `chmod +x memspine_0.1.1_amd64.AppImage` and then start it. For the packages, use `sudo apt install ./memspine_0.1.1_amd64.deb` or `sudo dnf install ./memspine-0.1.1-1.x86_64.rpm` (swap in the `arm64` / `aarch64` files on ARM).
+**Linux:** for the AppImage, run `chmod +x memspine_0.1.2_amd64.AppImage` and then start it. For the packages, use `sudo apt install ./memspine_0.1.2_amd64.deb` or `sudo dnf install ./memspine-0.1.2-1.x86_64.rpm` (swap in the `arm64` / `aarch64` files on ARM).
 
 Every installer is built by [GitHub Actions](.github/workflows/release.yml), and the test suite runs on Linux, Windows and macOS for every push. I've run the app by hand on macOS, and launched the Linux ARM64 build in an Ubuntu 22.04 container (it installs, creates the vault, and renders the locks and the 2D and 3D graph). The Windows and Linux x86_64 installers have only been built and unit-tested so far, so please [open an issue](https://github.com/rachitgoyal1991/memspine/issues) if something is off on your platform. You can also build from source (see [Dev](#dev)).
 
