@@ -34,6 +34,8 @@ jobs:
           workspaces: src-tauri
 
       - run: npm ci
+      - name: Tauri npm and crate versions match
+        run: node scripts/check-tauri-versions.mjs
       - run: npm run build
       - run: npm test
       - run: cargo test --manifest-path src-tauri/Cargo.toml --lib
