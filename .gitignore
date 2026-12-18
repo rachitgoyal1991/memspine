@@ -30,3 +30,7 @@ dist-ssr
 
 # MCP bundle output
 mcp/mcpb-out/
+
+# Playwright
+test-results
+playwright-report

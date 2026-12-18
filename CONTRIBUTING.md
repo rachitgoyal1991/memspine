@@ -24,7 +24,9 @@ cd mcp && npm install && npm run build
 ```bash
 npm run build                          # type-check + frontend build
 npm test                               # frontend tests (vitest)
-cd src-tauri && cargo test --lib       # Rust tests
+(cd src-tauri && cargo test --lib)     # Rust tests
+npm run e2e                            # browser smoke tests (Playwright, fake backend)
+(cd mcp && npm test)                   # MCP server tests
 ```
 
 - Keep PRs focused: one feature or fix each.

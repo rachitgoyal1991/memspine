@@ -16,7 +16,7 @@ export default defineConfig(async () => ({
   test: {
     environment: "node",
     // The MCP server has its own package and test runner (node --test, see mcp/).
-    exclude: ["mcp/**", "node_modules/**", "dist/**"],
+    exclude: ["mcp/**", "e2e/**", "node_modules/**", "dist/**"],
   },
   // 2. tauri expects a fixed port, fail if that port is not available
   server: {
