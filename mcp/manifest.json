@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "memspine",
   "display_name": "memspine",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Local decision memory for coding agents: check settled decisions before inventing policy.",
   "long_description": "memspine keeps your decisions as markdown \"locks\" (YAML frontmatter: id, status, repos, supersedes) in a local, Obsidian-compatible vault, with a proposed / locked / superseded lifecycle. This extension exposes read-only tools so Claude and other MCP clients can look up what is already decided before they propose API, auth or process changes. Everything stays on your machine: no account, no server, no telemetry. Pair it with the optional memspine desktop app to browse the vault as a graph and promote candidate decisions from the inbox.",
   "author": {
@@ -29,8 +29,8 @@
     }
   },
   "tools": [
-    { "name": "query_locks", "description": "Search the user's decision locks (durable, human-approved decisions) by keyword and status. Call before proposing policy; only \"locked\" is binding." },
-    { "name": "get_lock", "description": "Fetch the full text of one decision lock by its exact id from query_locks." },
+    { "name": "query_locks", "description": "Search the user's decision locks (durable, human-approved decisions) by keyword, status and repo. Call before proposing policy; only \"locked\" is binding. Results list locked first." },
+    { "name": "get_lock", "description": "Fetch the full text of one decision lock by its exact id from query_locks, including which locks it supersedes or is superseded by." },
     { "name": "query_inbox", "description": "Search unreviewed candidate decisions in the inbox. Not authoritative until promoted to a lock." },
     { "name": "get_inbox_item", "description": "Fetch the full text of one inbox item by its exact id from query_inbox." },
     { "name": "query_notes", "description": "Search free-form vault notes: supporting context, not binding decisions." },
