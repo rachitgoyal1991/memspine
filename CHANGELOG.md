@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Browse…** button in Settings to pick the vault folder instead of typing a path
+- Settings now describes the chosen folder before you apply it: already a vault, empty, new, or a folder with other files (the button then reads "Use this folder anyway", and your files are never touched)
+- Settings warns when `MEMSPINE_VAULT` is set, since it overrides the in-app setting
+
+### Fixed
+- `~` on its own now expands to the home folder in the vault path
+
 ## 0.1.1 (2026-12-18)
 
 App release: create and edit locks without leaving the app. Installers for macOS, Windows and Linux are attached to the [v0.1.1 release](https://github.com/rachitgoyal1991/memspine/releases/tag/v0.1.1). The v0.1.0 installers are still available but are older builds.

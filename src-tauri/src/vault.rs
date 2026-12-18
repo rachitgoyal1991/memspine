@@ -151,14 +151,58 @@ pub fn resolve_vault_root() -> PathBuf {
     default_vault_root()
 }
 
+/// Expand a leading `~` (alone or as `~/...`) to the home directory.
+fn expand_path(path: &str) -> Result<PathBuf, String> {
+    let path = path.trim();
+    if path == "~" {
+        return dirs::home_dir().ok_or_else(|| "no home dir".to_string());
+    }
+    if let Some(rest) = path.strip_prefix("~/") {
+        return Ok(dirs::home_dir().ok_or("no home dir")?.join(rest));
+    }
+    Ok(PathBuf::from(path))
+}
+
+#[derive(Debug, Serialize, Clone, PartialEq, Eq)]
+pub struct FolderCheck {
+    pub path: String,
+    pub exists: bool,
+    /// Already has a `locks/` folder, so it is (or was) a memspine vault.
+    pub is_vault: bool,
+    /// Visible entries in the folder (hidden files such as .DS_Store are ignored).
+    pub entries: usize,
+}
+
+/// Describe a folder before it is adopted as the vault. Read-only: creates nothing.
+pub fn inspect_vault_folder(path: &str) -> Result<FolderCheck, String> {
+    if path.trim().is_empty() {
+        return Err("choose a folder first".into());
+    }
+    let dir = expand_path(path)?;
+    let shown = dir.display().to_string();
+    if !dir.exists() {
+        return Ok(FolderCheck { path: shown, exists: false, is_vault: false, entries: 0 });
+    }
+    if !dir.is_dir() {
+        return Err(format!("{shown} is a file, not a folder"));
+    }
+    let entries = fs::read_dir(&dir)
+        .map_err(|e| format!("cannot read {shown}: {e}"))?
+        .filter_map(Result::ok)
+        .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
+        .count();
+    Ok(FolderCheck { path: shown, exists: true, is_vault: dir.join("locks").is_dir(), entries })
+}
+
+/// The MEMSPINE_VAULT value, if set. It beats the in-app setting, so the UI says so.
+pub fn env_vault_override() -> Option<String> {
+    std::env::var("MEMSPINE_VAULT")
+        .ok()
+        .filter(|p| !p.trim().is_empty())
+}
+
 pub fn set_vault_root(path: &str) -> Result<String, String> {
-    let expanded = if path.starts_with('~') {
-        dirs::home_dir()
-            .ok_or("no home dir")?
-            .join(path.trim_start_matches("~/"))
-    } else {
-        PathBuf::from(path)
-    };
+    let expanded = expand_path(path)?;
     ensure_vault(&expanded)?;
     write_app_settings(&VaultSettings {
         vault_root: Some(expanded.display().to_string()),
@@ -2086,5 +2130,74 @@ mod update_lock_body_tests {
         fs::write(&bare, "just text\n").unwrap();
         let d = update_lock_body(&dir, &bare.display().to_string(), "just text\n", "edited").unwrap();
         assert_eq!(d.raw, "edited\n");
+    }
+}
+
+#[cfg(test)]
+mod inspect_folder_tests {
+    use super::*;
+
+    fn tmp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("memspine-inspect-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn missing_folder_is_reported_not_created() {
+        let dir = tmp("missing");
+        let c = inspect_vault_folder(dir.to_str().unwrap()).unwrap();
+        assert!(!c.exists && !c.is_vault && c.entries == 0);
+        assert!(!dir.exists(), "inspecting must not create anything");
+    }
+
+    #[test]
+    fn empty_folder_is_safe_to_adopt() {
+        let dir = tmp("empty");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join(".DS_Store"), "x").unwrap();
+        let c = inspect_vault_folder(dir.to_str().unwrap()).unwrap();
+        assert!(c.exists && !c.is_vault);
+        assert_eq!(c.entries, 0, "hidden files are ignored");
+    }
+
+    #[test]
+    fn existing_vault_is_recognised() {
+        let dir = tmp("vault");
+        fs::create_dir_all(dir.join("locks")).unwrap();
+        fs::write(dir.join("README.md"), "x").unwrap();
+        let c = inspect_vault_folder(dir.to_str().unwrap()).unwrap();
+        assert!(c.is_vault);
+        assert_eq!(c.entries, 2);
+    }
+
+    #[test]
+    fn unrelated_folder_with_files_is_flagged() {
+        let dir = tmp("other");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("taxes.pdf"), "x").unwrap();
+        fs::write(dir.join("photo.jpg"), "x").unwrap();
+        let c = inspect_vault_folder(dir.to_str().unwrap()).unwrap();
+        assert!(c.exists && !c.is_vault);
+        assert_eq!(c.entries, 2);
+    }
+
+    #[test]
+    fn a_file_and_an_empty_path_are_errors() {
+        let dir = tmp("file");
+        fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("a.txt");
+        fs::write(&f, "x").unwrap();
+        assert!(inspect_vault_folder(f.to_str().unwrap()).unwrap_err().contains("is a file"));
+        assert!(inspect_vault_folder("  ").is_err());
+    }
+
+    #[test]
+    fn tilde_expands_alone_and_with_a_subpath() {
+        let home = dirs::home_dir().unwrap();
+        assert_eq!(expand_path("~").unwrap(), home);
+        assert_eq!(expand_path("~/MemspineVault").unwrap(), home.join("MemspineVault"));
+        assert_eq!(expand_path("/tmp/x").unwrap(), PathBuf::from("/tmp/x"));
+        assert_eq!(expand_path("~other/x").unwrap(), PathBuf::from("~other/x"));
     }
 }

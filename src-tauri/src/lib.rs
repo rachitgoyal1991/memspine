@@ -35,6 +35,16 @@ fn get_vault_settings() -> Result<VaultSettings, String> {
 }
 
 #[tauri::command]
+fn inspect_vault_folder(path: String) -> Result<vault::FolderCheck, String> {
+    vault::inspect_vault_folder(&path)
+}
+
+#[tauri::command]
+fn vault_env_override() -> Option<String> {
+    vault::env_vault_override()
+}
+
+#[tauri::command]
 fn set_vault_root(path: String) -> Result<String, String> {
     vault::set_vault_root(&path)
 }
@@ -291,11 +301,14 @@ fn export_cursor_mindwalk_trace(
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             get_vault_root,
             ensure_vault,
             get_vault_settings,
             set_vault_root,
+            inspect_vault_folder,
+            vault_env_override,
             list_locks,
             list_locks_for_repo,
             read_lock,

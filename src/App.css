@@ -303,6 +303,17 @@ nav {
   margin: 16px 0;
 }
 
+.settings-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.settings-row .search {
+  flex: 1;
+  min-width: 0;
+}
+
 .lock-lifecycle {
   display: flex;
   flex-wrap: wrap;
