@@ -50,8 +50,8 @@ export function Welcome({ vaultRoot }: { vaultRoot: string }) {
       </div>
       <p>
         The locks below are <b>samples</b>: they record memspine&apos;s own design decisions, so you can see
-        what a decision looks like. Add your own as markdown files in <code>locks/</code> inside your
-        vault, then delete the samples you don&apos;t want.
+        what a decision looks like. Click <b>+ New lock</b> to add your own (or drop markdown files
+        into <code>locks/</code> in your vault), then delete the samples you don&apos;t want.
       </p>
       <p>Let a coding agent check your decisions before it invents policy:</p>
       <div className="welcome-cmd">

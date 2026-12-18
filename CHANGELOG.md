@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **New lock** in the Locks pane: create a decision lock from the app (title, optional id, proposed or locked, repos, markdown body). The id defaults to a slug of the title plus `-v1`, bumps to `-v2` if taken, and an explicit id is never overwritten.
+- First-run welcome note with a copy-paste command to connect an agent over MCP
+
+### Changed
+- The Replay pane shows mindwalk as optional instead of as an error
+- The Notes empty state shows the real vault path
+
+### Fixed
+- The graph canvas is sized to its panel instead of the window, so it is no longer off-centre or clipped
+- The sidebar and page favicon use the new logo
+
 ## 0.1.0 builds for Windows and Linux (2026-12-17)
 
 The v0.1.0 release now has a new logo (the app previously shipped Tauri's placeholder icon), every installer rebuilt from current source in CI, and also has installers for macOS Intel (`.dmg`), Windows x64 (`.exe`, `.msi`) and ARM64 (`.exe`), and Linux x86_64 and ARM64 (`.AppImage`, `.deb`, `.rpm`), built by the new `release.yml` workflow. A new `ci.yml` runs the tests on Linux, Windows and macOS for every push. A test that compared paths with `/` was fixed so the suite passes on Windows.

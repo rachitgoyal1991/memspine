@@ -59,6 +59,19 @@ fn read_lock(path: String) -> Result<DecisionLockDetail, String> {
 }
 
 #[tauri::command]
+fn create_lock(
+    title: String,
+    id: Option<String>,
+    status: String,
+    repos: Vec<String>,
+    body: String,
+) -> Result<DecisionLockDetail, String> {
+    let r = root();
+    vault::ensure_vault(&r)?;
+    vault::create_lock(&r, &title, id.as_deref(), &status, &repos, &body)
+}
+
+#[tauri::command]
 fn update_lock_status(path: String, status: String) -> Result<DecisionLockDetail, String> {
     let r = root();
     let detail = vault::update_lock_status(&path, &status)?;
@@ -276,6 +289,7 @@ pub fn run() {
             list_locks,
             list_locks_for_repo,
             read_lock,
+            create_lock,
             update_lock_status,
             update_lock_supersedes,
             search_locks,

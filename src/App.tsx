@@ -7,6 +7,7 @@ import { ReposPane } from "./panes/ReposPane";
 import { ReplayPane } from "./panes/ReplayPane";
 import { SettingsPane } from "./panes/SettingsPane";
 import { Welcome } from "./Welcome";
+import { NewLock, type CreatedLock } from "./NewLock";
 import { AppearanceToggle } from "./theme/AppearanceToggle";
 import { useAppearance } from "./theme/useAppearance";
 import "./App.css";
@@ -47,6 +48,7 @@ function App() {
   const [locksQuery, setLocksQuery] = useState("");
   const [notesQuery, setNotesQuery] = useState("");
   const [native, setNative] = useState(true);
+  const [creating, setCreating] = useState(false);
   const [graphHighlightIds, setGraphHighlightIds] = useState<string[]>([]);
   const [mindwalkEmbedRequest, setMindwalkEmbedRequest] =
     useState<MindwalkEmbedRequest | null>(null);
@@ -87,8 +89,9 @@ function App() {
     return () => window.clearTimeout(t);
   }, [locksQuery, native, pane]);
 
-  async function openLock(lock: LockSummary) {
+  async function openLock(lock: { path: string }) {
     if (!native) return;
+    setCreating(false);
     try {
       const detail = await invoke<LockDetail>("read_lock", { path: lock.path });
       setSelected(detail);
@@ -97,6 +100,13 @@ function App() {
     } catch (e) {
       setError(String(e));
     }
+  }
+
+  async function onLockCreated(created: CreatedLock) {
+    setCreating(false);
+    setLocksQuery("");
+    await refresh();
+    await openLock(created);
   }
 
   async function saveLockStatus() {
@@ -215,6 +225,19 @@ function App() {
         {pane === "locks" && (
           <div className="split">
             <ul className="list">
+              <li className="list-actions">
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => {
+                    setCreating(true);
+                    setSelected(null);
+                  }}
+                  disabled={!native}
+                >
+                  + New lock
+                </button>
+              </li>
               {locks.map((lock) => (
                 <li key={lock.path || lock.id}>
                   <button
@@ -234,7 +257,9 @@ function App() {
               {locks.length === 0 && <li className="empty">No locks match.</li>}
             </ul>
             <article className="reader">
-              {selected ? (
+              {creating ? (
+                <NewLock vaultRoot={vaultRoot} onCreated={onLockCreated} onCancel={() => setCreating(false)} />
+              ) : selected ? (
                 <>
                   <h1>{selected.title}</h1>
                   <p className="meta">

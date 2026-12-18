@@ -867,6 +867,162 @@ fn lock_path_for_id(root: &Path, id: &str) -> PathBuf {
     root.join("locks").join(format!("{id}.md"))
 }
 
+/// Lowercase ASCII slug for lock ids: letters and digits, single dashes, at most 48 chars.
+pub fn slugify(title: &str) -> String {
+    let mut out = String::new();
+    let mut dash = false;
+    for c in title.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+            dash = false;
+        } else if !out.is_empty() && !dash {
+            out.push('-');
+            dash = true;
+        }
+    }
+    let trimmed = out.trim_end_matches('-');
+    let cut: String = trimmed.chars().take(48).collect();
+    cut.trim_end_matches('-').to_string()
+}
+
+fn valid_lock_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 80
+        && id.chars().next().map_or(false, |c| c.is_ascii_alphanumeric())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+fn valid_repo_name(r: &str) -> bool {
+    !r.is_empty()
+        && r.len() <= 80
+        && r.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.')
+}
+
+/// Today's date (UTC) as YYYY-MM-DD, without a date crate.
+fn today_ymd() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let days = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| (d.as_secs() / 86_400) as i64)
+        .unwrap_or(0);
+    // Howard Hinnant's civil-from-days algorithm.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = if m <= 2 { y + 1 } else { y };
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// Create `locks/<id>.md`. With no explicit id the id is `<slug of title>-v1` (or `-v2`,
+/// `-v3`... if that is taken). An explicit id that already exists is an error: locks are
+/// never overwritten here.
+pub fn create_lock(
+    root: &Path,
+    title: &str,
+    id: Option<&str>,
+    status: &str,
+    repos: &[String],
+    body: &str,
+) -> Result<DecisionLockDetail, String> {
+    let title = title.split_whitespace().collect::<Vec<_>>().join(" ").replace('"', "'");
+    if title.is_empty() {
+        return Err("title is required".into());
+    }
+    match status {
+        "proposed" | "locked" => {}
+        _ => return Err(format!("new locks must be proposed or locked, not {status}")),
+    }
+    let mut clean_repos: Vec<String> = vec![];
+    for r in repos {
+        let r = r.trim();
+        if r.is_empty() {
+            continue;
+        }
+        if !valid_repo_name(r) {
+            return Err(format!(
+                "invalid repo name {r:?}: use letters, digits, dash, underscore or dot"
+            ));
+        }
+        if !clean_repos.iter().any(|x| x == r) {
+            clean_repos.push(r.to_string());
+        }
+    }
+
+    let locks_dir = root.join("locks");
+    fs::create_dir_all(&locks_dir).map_err(|e| e.to_string())?;
+
+    let explicit = id.map(|s| s.trim()).filter(|s| !s.is_empty());
+    let final_id = match explicit {
+        Some(id) => {
+            if !valid_lock_id(id) {
+                return Err(format!(
+                    "invalid id {id:?}: use lowercase letters, digits and dashes (e.g. api-pagination-v1)"
+                ));
+            }
+            id.to_string()
+        }
+        None => {
+            let slug = slugify(&title);
+            if slug.is_empty() {
+                return Err("could not derive an id from the title; enter one".into());
+            }
+            let mut v = 1;
+            loop {
+                let candidate = format!("{slug}-v{v}");
+                if !lock_path_for_id(root, &candidate).exists() {
+                    break candidate;
+                }
+                v += 1;
+                if v > 999 {
+                    return Err("too many locks with this title".into());
+                }
+            }
+        }
+    };
+
+    let body = body.replace("\r\n", "\n");
+    let body = if body.trim().is_empty() {
+        "## Decision\n\n\n## Why\n\n".to_string()
+    } else {
+        let mut b = body.trim_end().to_string();
+        b.push('\n');
+        b
+    };
+    let date = today_ymd();
+    let repos_yaml = clean_repos.join(", ");
+    let raw = format!(
+        "---\nid: {final_id}\ntitle: \"{title}\"\nstatus: {status}\nrepos: [{repos_yaml}]\nsupersedes: []\ntags: []\ncreated: {date}\nupdated: {date}\n---\n\n{body}"
+    );
+
+    let dest = lock_path_for_id(root, &final_id);
+    {
+        use std::io::Write;
+        let mut f = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&dest)
+            .map_err(|e| {
+                if e.kind() == std::io::ErrorKind::AlreadyExists {
+                    format!("a lock with id {final_id} already exists")
+                } else {
+                    e.to_string()
+                }
+            })?;
+        f.write_all(raw.as_bytes()).map_err(|e| e.to_string())?;
+    }
+    let _ = rebuild_graph(root);
+    read_lock(&dest.display().to_string())
+}
+
 fn set_frontmatter_field(front: &str, key: &str, value: &str) -> String {
     let mut found = false;
     let mut lines: Vec<String> = front.lines().map(|l| l.to_string()).collect();
@@ -1712,5 +1868,101 @@ Body.
         assert_eq!(locks[0].id, "capture");
 
         let _ = fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod create_lock_tests {
+    use super::*;
+    use std::fs;
+
+    fn vault(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("memspine-create-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("locks")).unwrap();
+        dir
+    }
+
+    #[test]
+    fn slugify_makes_clean_ids() {
+        assert_eq!(slugify("Cursor-based pagination!"), "cursor-based-pagination");
+        assert_eq!(slugify("  --Hello,   World--  "), "hello-world");
+        assert_eq!(slugify("***"), "");
+        assert!(slugify(&"a".repeat(200)).len() <= 48);
+    }
+
+    #[test]
+    fn creates_a_lock_that_reads_back() {
+        let dir = vault("ok");
+        let d = create_lock(
+            &dir,
+            "Use cursor pagination",
+            None,
+            "proposed",
+            &["my-api".into(), "my-web".into(), "my-api".into()],
+            "## Decision\n\nCursors.\n",
+        )
+        .unwrap();
+        assert_eq!(d.id, "use-cursor-pagination-v1");
+        assert_eq!(d.title, "Use cursor pagination");
+        assert_eq!(d.status, "proposed");
+        assert_eq!(d.repos, vec!["my-api", "my-web"]);
+        assert!(d.supersedes.is_empty());
+        assert!(d.body.contains("Cursors."));
+        assert!(d.raw.contains("created: "));
+        // it shows up in the list and in search
+        let list = list_locks(&dir).unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(search_locks(&dir, "cursors").unwrap().len(), 1);
+        // and in the rebuilt graph
+        assert!(rebuild_graph(&dir).unwrap().nodes.iter().any(|n| n.id == d.id));
+    }
+
+    #[test]
+    fn derived_ids_bump_the_version_instead_of_overwriting() {
+        let dir = vault("bump");
+        let a = create_lock(&dir, "Same title", None, "proposed", &[], "").unwrap();
+        let b = create_lock(&dir, "Same title", None, "locked", &[], "").unwrap();
+        assert_eq!(a.id, "same-title-v1");
+        assert_eq!(b.id, "same-title-v2");
+        assert_eq!(b.status, "locked");
+        assert!(a.body.contains("## Decision"), "empty body gets the template");
+    }
+
+    #[test]
+    fn explicit_id_is_never_overwritten() {
+        let dir = vault("explicit");
+        create_lock(&dir, "First", Some("my-id-v1"), "proposed", &[], "original").unwrap();
+        let err = create_lock(&dir, "Second", Some("my-id-v1"), "proposed", &[], "new").unwrap_err();
+        assert!(err.contains("already exists"), "{err}");
+        let kept = read_lock(&lock_path_for_id(&dir, "my-id-v1").display().to_string()).unwrap();
+        assert!(kept.body.contains("original"));
+    }
+
+    #[test]
+    fn rejects_bad_input() {
+        let dir = vault("bad");
+        assert!(create_lock(&dir, "   ", None, "proposed", &[], "").is_err());
+        assert!(create_lock(&dir, "T", None, "superseded", &[], "").is_err());
+        assert!(create_lock(&dir, "T", Some("../escape"), "proposed", &[], "").is_err());
+        assert!(create_lock(&dir, "T", Some("Has Caps"), "proposed", &[], "").is_err());
+        assert!(create_lock(&dir, "T", None, "proposed", &["bad repo".into()], "").is_err());
+        assert!(create_lock(&dir, "!!!", None, "proposed", &[], "").is_err());
+        assert_eq!(fs::read_dir(dir.join("locks")).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn title_with_quotes_and_colons_round_trips() {
+        let dir = vault("title");
+        let d = create_lock(&dir, "Auth: \"JWT\"\nonly", None, "proposed", &[], "x").unwrap();
+        assert_eq!(d.title, "Auth: 'JWT' only");
+        assert_eq!(d.id, "auth-jwt-only-v1");
+    }
+
+    #[test]
+    fn today_is_a_plausible_date() {
+        let d = today_ymd();
+        assert_eq!(d.len(), 10);
+        assert!(d.starts_with("20"), "{d}");
     }
 }
