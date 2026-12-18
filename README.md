@@ -8,6 +8,7 @@
 
 **Website:** [rachitgoyal1991.github.io/memspine](https://rachitgoyal1991.github.io/memspine/)
 
+[![CI](https://github.com/rachitgoyal1991/memspine/actions/workflows/ci.yml/badge.svg)](https://github.com/rachitgoyal1991/memspine/actions/workflows/ci.yml)
 [![rachitgoyal1991/memspine MCP server](https://glama.ai/mcp/servers/rachitgoyal1991/memspine/badges/score.svg)](https://glama.ai/mcp/servers/rachitgoyal1991/memspine)
 
 ![memspine demo](docs/media/demo.gif)
