@@ -156,7 +156,7 @@ function App() {
     <div className="shell">
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-mark">◆</span>
+          <img className="brand-mark" src="/favicon.svg" alt="" width="28" height="28" />
           <div>
             <strong>memspine</strong>
             <p>decision OS</p>

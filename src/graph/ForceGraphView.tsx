@@ -146,7 +146,38 @@ function applyDarkClear(fg: Fg3dApi, canvas: string) {
   fg.scene().background = color;
 }
 
-export function ForceGraphView({
+/**
+ * react-force-graph sizes its canvas to the browser window unless it is given
+ * an explicit width and height, which makes the graph draw off-centre and get
+ * clipped inside its panel. Measure the panel and pass its size down.
+ */
+export function ForceGraphView(props: ForceGraphViewProps) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setSize({ width: Math.floor(r.width), height: Math.floor(r.height) });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div ref={wrapRef} style={{ width: "100%", height: "100%" }}>
+      {size.width > 0 && size.height > 0 && (
+        <ForceGraphViewInner {...props} width={size.width} height={size.height} />
+      )}
+    </div>
+  );
+}
+
+function ForceGraphViewInner({
   mode,
   canvasMode,
   nodes,
@@ -155,7 +186,9 @@ export function ForceGraphView({
   selectedId,
   highlightIds,
   onSelect,
-}: ForceGraphViewProps) {
+  width,
+  height,
+}: ForceGraphViewProps & { width: number; height: number }) {
   const highlights = highlightIds ?? new Set<string>();
   const appearance = useAppearanceTheme();
   const [cssPaint, setCssPaint] = useState(readCssPaint);
@@ -248,6 +281,8 @@ export function ForceGraphView({
   }, [mode, paint.bloom, paint.bloomStrength, paint.canvas, viewKey]);
 
   const common = {
+    width,
+    height,
     graphData: data,
     nodeId: "id" as const,
     linkColor: () => paint.link,

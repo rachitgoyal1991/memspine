@@ -84,8 +84,10 @@ body,
 }
 
 .brand-mark {
-  color: var(--accent);
-  font-size: 18px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  flex: none;
 }
 
 .brand strong {
