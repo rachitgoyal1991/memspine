@@ -9,6 +9,7 @@
 
 ### Fixed
 - `~` on its own now expands to the home folder in the vault path
+- Sample locks are added once, when a vault is first set up. Before, any sample you deleted came back the next time you clicked anything (the welcome note tells you to delete them)
 
 ## 0.1.1 (2026-12-18)
 

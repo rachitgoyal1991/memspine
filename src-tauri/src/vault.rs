@@ -260,6 +260,13 @@ pub fn ensure_vault(root: &Path) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     }
 
+    seed_samples_once(root)?;
+    let _ = rebuild_graph(root)?;
+    Ok(())
+}
+
+/// Sample content (welcome lock and note, bundled sample locks). Only called for a new vault.
+fn write_samples(root: &Path) -> Result<(), String> {
     let sample = root.join("locks").join("welcome.md");
     if !sample.exists() {
         fs::write(
@@ -331,8 +338,30 @@ See product locks: [[memspine-graph-v1-scope]], [[memspine-vault-capture-v2]].
 
     // ponytail: seed bundled sample locks — upsert by id, never overwrite
     seed_bundled_locks(root)?;
-    let _ = rebuild_graph(root)?;
     Ok(())
+}
+
+/// Add the sample content exactly once, when a vault is first set up. `ensure_vault` runs
+/// before almost every command, so without this marker a sample lock the user deleted
+/// (the welcome note tells them to) came back on the next click.
+fn seed_samples_once(root: &Path) -> Result<(), String> {
+    let marker = memspine_meta_dir(root).join("samples-seeded");
+    if marker.exists() {
+        return Ok(());
+    }
+    // A vault that already holds locks (an existing user's, or a folder that was set up
+    // before this marker existed) is left alone and just gets the marker.
+    let has_locks = fs::read_dir(root.join("locks"))
+        .map(|d| {
+            d.filter_map(Result::ok)
+                .any(|e| e.path().extension().is_some_and(|x| x == "md"))
+        })
+        .unwrap_or(false);
+    if !has_locks {
+        write_samples(root)?;
+    }
+    fs::write(&marker, "sample locks are added once, when a vault is first set up\n")
+        .map_err(|e| e.to_string())
 }
 
 fn seed_bundled_locks(root: &Path) -> Result<(), String> {
@@ -2199,5 +2228,66 @@ mod inspect_folder_tests {
         assert_eq!(expand_path("~/MemspineVault").unwrap(), home.join("MemspineVault"));
         assert_eq!(expand_path("/tmp/x").unwrap(), PathBuf::from("/tmp/x"));
         assert_eq!(expand_path("~other/x").unwrap(), PathBuf::from("~other/x"));
+    }
+}
+
+#[cfg(test)]
+mod seed_once_tests {
+    use super::*;
+
+    fn tmp(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("memspine-seed-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        dir
+    }
+
+    fn lock_count(root: &Path) -> usize {
+        fs::read_dir(root.join("locks"))
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|e| e.path().extension().is_some_and(|x| x == "md"))
+            .count()
+    }
+
+    #[test]
+    fn new_vault_gets_the_samples() {
+        let dir = tmp("new");
+        ensure_vault(&dir).unwrap();
+        assert!(lock_count(&dir) > 5, "samples seeded into a new vault");
+        assert!(dir.join("locks/welcome.md").exists());
+    }
+
+    #[test]
+    fn deleted_samples_stay_deleted() {
+        let dir = tmp("deleted");
+        ensure_vault(&dir).unwrap();
+        let before = lock_count(&dir);
+        fs::remove_file(dir.join("locks/welcome.md")).unwrap();
+        let victim = fs::read_dir(dir.join("locks")).unwrap().filter_map(Result::ok).map(|e| e.path())
+            .find(|p| p.file_name().unwrap() != "welcome.md").unwrap();
+        fs::remove_file(victim).unwrap();
+        ensure_vault(&dir).unwrap();
+        ensure_vault(&dir).unwrap();
+        assert_eq!(lock_count(&dir), before - 2, "ensure_vault must not resurrect deleted samples");
+        assert!(!dir.join("locks/welcome.md").exists());
+    }
+
+    #[test]
+    fn an_existing_vault_with_locks_gets_no_samples() {
+        let dir = tmp("existing");
+        fs::create_dir_all(dir.join("locks")).unwrap();
+        fs::write(dir.join("locks/mine-v1.md"), "---\nid: mine-v1\ntitle: Mine\nstatus: locked\nrepos: []\n---\nbody\n").unwrap();
+        ensure_vault(&dir).unwrap();
+        assert_eq!(lock_count(&dir), 1, "someone else's locks folder is not filled with samples");
+        assert!(dir.join(".memspine/samples-seeded").exists());
+    }
+
+    #[test]
+    fn user_files_in_a_new_vault_folder_are_never_touched() {
+        let dir = tmp("foreign");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("taxes.txt"), "keep me").unwrap();
+        ensure_vault(&dir).unwrap();
+        assert_eq!(fs::read_to_string(dir.join("taxes.txt")).unwrap(), "keep me");
     }
 }

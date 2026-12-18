@@ -25,6 +25,7 @@ export function SettingsPane({ native, onApplied }: SettingsPaneProps) {
   const [error, setError] = useState<string | null>(null);
   const [check, setCheck] = useState<FolderCheck | null>(null);
   const [checkError, setCheckError] = useState<string | null>(null);
+  const [recheck, setRecheck] = useState(0);
   const [envOverride, setEnvOverride] = useState<string | null>(null);
   const [mindwalk, setMindwalk] = useState<{
     installed: boolean;
@@ -78,7 +79,7 @@ export function SettingsPane({ native, onApplied }: SettingsPaneProps) {
       stale = true;
       clearTimeout(t);
     };
-  }, [draft, native]);
+  }, [draft, native, recheck]);
 
   async function browse() {
     if (!native) return;
@@ -98,7 +99,7 @@ export function SettingsPane({ native, onApplied }: SettingsPaneProps) {
   }
 
   // A folder that already holds other files and is not a vault would get locks/, notes/,
-  // inbox/ and a welcome lock added to it. Say so, and make the button say so too.
+  // inbox/ and a few sample locks added to it. Say so, and make the button say so too.
   const foreign = !!check && check.exists && !check.is_vault && check.entries > 0;
 
   async function apply() {
@@ -109,6 +110,7 @@ export function SettingsPane({ native, onApplied }: SettingsPaneProps) {
       const root = await invoke<string>("set_vault_root", { path: draft.trim() });
       setCurrent(root);
       setMsg(`Vault root set to ${root}`);
+      setRecheck((n) => n + 1); // the folder is a vault now; refresh what the note above says
       onApplied?.(root);
     } catch (e) {
       setError(String(e));
@@ -150,12 +152,12 @@ export function SettingsPane({ native, onApplied }: SettingsPaneProps) {
       {check && !checkError && (
         <p className={foreign ? "banner" : "muted"} data-testid="folder-check">
           {!check.exists
-            ? "This folder does not exist yet. It will be created as a new vault."
+            ? "This folder does not exist yet. It will be created as a new vault, with a few sample locks you can delete."
             : check.is_vault
               ? "This folder is already a memspine vault. Its locks will be used as they are."
               : check.entries === 0
-                ? "This folder is empty. It will be set up as a new vault."
-                : `This folder has ${check.entries} other ${check.entries === 1 ? "item" : "items"} and is not a vault. Applying adds locks/, notes/, inbox/ and a welcome lock to it. Your files are not touched.`}
+                ? "This folder is empty. It will be set up as a new vault, with a few sample locks you can delete."
+                : `This folder has ${check.entries} other ${check.entries === 1 ? "item" : "items"} and is not a vault. Applying adds locks/, notes/, inbox/ and a few sample locks to it. Your files are not touched.`}
         </p>
       )}
       <button
