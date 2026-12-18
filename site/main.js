@@ -60,7 +60,7 @@ if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && "Intersect
 
 // Point the main download buttons at the visitor's OS.
 (async () => {
-  const B = "https://github.com/rachitgoyal1991/memspine/releases/latest/download/";
+  const B = "https://github.com/rachitgoyal1991/memspine/releases/download/v0.1.1/";
   const ua = navigator.userAgent || "";
   const plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
   const isMobile = /Android|iPhone|iPad|iPod/i.test(ua);
@@ -76,9 +76,9 @@ if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && "Intersect
   } catch {}
 
   const pick = {
-    mac: { label: "Download for macOS", file: arm || !navigator.userAgentData ? "memspine_0.1.0_aarch64.dmg" : "memspine_0.1.0_x64.dmg" },
-    win: { label: "Download for Windows", file: arm ? "memspine_0.1.0_arm64-setup.exe" : "memspine_0.1.0_x64-setup.exe" },
-    linux: { label: "Download for Linux", file: arm ? "memspine_0.1.0_aarch64.AppImage" : "memspine_0.1.0_amd64.AppImage" },
+    mac: { label: "Download for macOS", file: arm || !navigator.userAgentData ? "memspine_0.1.1_aarch64.dmg" : "memspine_0.1.1_x64.dmg" },
+    win: { label: "Download for Windows", file: arm ? "memspine_0.1.1_arm64-setup.exe" : "memspine_0.1.1_x64-setup.exe" },
+    linux: { label: "Download for Linux", file: arm ? "memspine_0.1.1_aarch64.AppImage" : "memspine_0.1.1_amd64.AppImage" },
   }[os];
 
   document.querySelectorAll("[data-dl]").forEach((a) => {
