@@ -75,23 +75,32 @@ function listNotes() {
   return listMdInDir("notes");
 }
 
+/** Every tool only reads markdown files in the local vault. */
+const READ_ONLY = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
+
 const server = new McpServer({
   name: "memspine",
-  version: "0.1.1",
+  version: "0.1.2",
 });
 
 server.tool(
   "query_locks",
-  "Search memspine decision locks. When this MCP is connected, call BEFORE inventing product/process policy. Prefer status: locked for authority. If memspine MCP is unavailable, skip — do not fail the task.",
+  "Search the user's decision locks: durable, human-approved decisions (API shape, auth, process, conventions) stored as markdown in the local memspine vault. Call this BEFORE proposing or inventing policy, to check whether the question is already settled. Matching is a case-insensitive substring search over id, title, status and body (not fuzzy or semantic), so use short distinctive keywords. Returns JSON {vault, count, locks[]} where each lock has id, title, status, path and a 500-character excerpt; count 0 means nothing matched, not an error. Only status \"locked\" is binding; \"proposed\" is a draft and \"superseded\" was replaced by a newer lock. Read-only: never changes the vault. Use get_lock to read a full lock; use query_notes for non-binding notes. If this server is unavailable, carry on with the task.",
   {
     query: z
       .string()
-      .describe("Substring search over id, title, status, body"),
+      .describe("Keyword or short phrase, matched case-insensitively as a substring of the lock id, title, status or body. Required: use a distinctive term such as \"pagination\" or \"retry\"; an empty string returns every lock."),
     status: z
       .enum(["locked", "proposed", "superseded", "any"])
       .optional()
-      .describe("Filter by status; default any"),
+      .describe("Restrict to one lifecycle status. Use \"locked\" for binding decisions. Defaults to \"any\", which also returns drafts and superseded locks."),
   },
+  READ_ONLY,
   async ({ query, status }) => {
     const q = query.toLowerCase();
     const want = status ?? "any";
@@ -127,10 +136,11 @@ server.tool(
 
 server.tool(
   "get_lock",
-  "Fetch one decision lock by id from the memspine vault.",
+  "Fetch the full text of one decision lock by its exact id, as returned by query_locks. Use this after a search hit when the 500-character excerpt is not enough to apply the decision. Returns JSON {id, title, status, path, body}, where body is the complete markdown. If no lock has that id, returns an error result {error: \"not_found\", id, vault}; ids are exact matches, so search with query_locks if unsure. Read-only.",
   {
-    id: z.string().describe("Lock id (frontmatter id)"),
+    id: z.string().describe("Exact lock id from the lock's frontmatter, e.g. \"api-pagination-v1\" (not the title or file path). Get it from a query_locks result."),
   },
+  READ_ONLY,
   async ({ id }) => {
     const lock = listLocks().find((l) => l.id === id);
     if (!lock) {
@@ -167,16 +177,17 @@ server.tool(
 
 server.tool(
   "query_inbox",
-  "Search inbox items awaiting human promote. READ-ONLY. Inbox residue is NOT authority — use for awareness of proposed captures; prefer query_locks (status: locked) for policy. Does not include archived inbox.",
+  "Search the inbox: candidate decisions captured from agent sessions, AGENTS.md or transcripts that a human has not yet reviewed or promoted to a lock. Use it to see what might soon become policy, never as authority; for binding decisions use query_locks with status \"locked\". Matching is a case-insensitive substring search over id, title, source and body. Returns JSON {vault, authority, count, items[]} with id, title, source, path and a 500-character excerpt; count 0 means no match. Archived inbox items are not searched. Read-only: it never promotes or edits items. Use get_inbox_item for the full text.",
   {
     query: z
       .string()
-      .describe("Substring search over id, title, source, body"),
+      .describe("Keyword or short phrase, matched case-insensitively as a substring of the item id, title, source or body. Required; an empty string returns every inbox item."),
     source: z
       .string()
       .optional()
-      .describe("Filter by source frontmatter (e.g. grill, agents-md, transcripts)"),
+      .describe("Optional exact match on the item's source, i.e. which scanner captured it, e.g. \"grill\", \"agents-md\" or \"transcripts\". Omit to search all sources."),
   },
+  READ_ONLY,
   async ({ query, source }) => {
     const q = query.toLowerCase();
     const hits = listInbox().filter((item) => {
@@ -212,10 +223,11 @@ server.tool(
 
 server.tool(
   "get_inbox_item",
-  "Fetch one inbox item by id. READ-ONLY — proposed residue until promoted to locks/.",
+  "Fetch the full text of one inbox item by its exact id, as returned by query_inbox. Inbox items are unreviewed candidate decisions and carry no authority until a human promotes them to a lock. Returns JSON {id, title, source, path, body, authority}. If the id does not exist, returns an error result {error: \"not_found\", id, vault}. Read-only.",
   {
-    id: z.string().describe("Inbox item id (frontmatter id)"),
+    id: z.string().describe("Exact inbox item id from its frontmatter, as returned by query_inbox (not the title or file path)."),
   },
+  READ_ONLY,
   async ({ id }) => {
     const item = listInbox().find((i) => i.id === id);
     if (!item) {
@@ -253,10 +265,11 @@ server.tool(
 
 server.tool(
   "query_notes",
-  "Search vault notes (read-only). Notes are supplementary context — not decision locks.",
+  "Search free-form notes in the vault: background, research and context that supports decisions but is not itself binding. Use it for extra context after checking query_locks, never to decide policy. Matching is a case-insensitive substring search over id, title and body. Returns JSON {vault, count, notes[]} with id, title, path and a 500-character excerpt; count 0 means no match. Read-only. Use get_note for the full text.",
   {
-    query: z.string().describe("Substring search over id, title, body"),
+    query: z.string().describe("Keyword or short phrase, matched case-insensitively as a substring of the note id, title or body. Required; an empty string returns every note."),
   },
+  READ_ONLY,
   async ({ query }) => {
     const q = query.toLowerCase();
     const hits = listNotes().filter((n) => {
@@ -289,10 +302,11 @@ server.tool(
 
 server.tool(
   "get_note",
-  "Fetch one vault note by id (read-only).",
+  "Fetch the full text of one vault note by its exact id, as returned by query_notes. Returns JSON {id, title, path, body} with the complete markdown. If no note has that id, returns an error result {error: \"not_found\", id, vault}. Notes are supplementary context, not decision locks. Read-only.",
   {
-    id: z.string().describe("Note id (frontmatter id)"),
+    id: z.string().describe("Exact note id from its frontmatter, as returned by query_notes (not the title or file path)."),
   },
+  READ_ONLY,
   async ({ id }) => {
     const note = listNotes().find((n) => n.id === id);
     if (!note) {
