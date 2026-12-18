@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-12-18)
+
+App release: create and edit locks without leaving the app. Installers for macOS, Windows and Linux are attached to the [v0.1.1 release](https://github.com/rachitgoyal1991/memspine/releases/tag/v0.1.1). The v0.1.0 installers are still available but are older builds.
 
 ### Added
 - **New lock** in the Locks pane: create a decision lock from the app (title, optional id, proposed or locked, repos, markdown body). The id defaults to a slug of the title plus `-v1`, bumps to `-v2` if taken, and an explicit id is never overwritten.
@@ -15,11 +17,18 @@
 - The graph canvas is sized to its panel instead of the window, so it is no longer off-centre or clipped
 - The sidebar and page favicon use the new logo
 
-## 0.1.0 builds for Windows and Linux (2026-12-17)
+## memspine-mcp 0.1.2 (2026-12-18)
 
-The v0.1.0 release now has a new logo (the app previously shipped Tauri's placeholder icon), every installer rebuilt from current source in CI, and also has installers for macOS Intel (`.dmg`), Windows x64 (`.exe`, `.msi`) and ARM64 (`.exe`), and Linux x86_64 and ARM64 (`.AppImage`, `.deb`, `.rpm`), built by the new `release.yml` workflow. A new `ci.yml` runs the tests on Linux, Windows and macOS for every push. A test that compared paths with `/` was fixed so the suite passes on Windows.
+MCP server only. Install with `npx -y memspine-mcp`, or use the `memspine.mcpb` bundle on the [mcp-v0.1.2 release](https://github.com/rachitgoyal1991/memspine/releases/tag/mcp-v0.1.2).
 
-## 0.1.1 (2026-12-17)
+### Changed
+- Every tool and parameter description now says what it is for, how matching works, what it returns and how it fails
+- All six tools are marked read-only
+
+### Docs
+- Claude Desktop config section in `mcp/README.md`, including the `PATH` fix for nvm and other version managers
+
+## memspine-mcp 0.1.1 (2026-12-17)
 
 MCP server only. The macOS app and the `.mcpb` bundle on the v0.1.0 release are unchanged.
 
@@ -29,6 +38,10 @@ MCP server only. The macOS app and the `.mcpb` bundle on the v0.1.0 release are 
 
 ### Changed
 - The MCP server reports version 0.1.1
+
+## 0.1.0 builds for Windows and Linux (2026-12-17)
+
+The v0.1.0 release now has a new logo (the app previously shipped Tauri's placeholder icon), every installer rebuilt from current source in CI, and also has installers for macOS Intel (`.dmg`), Windows x64 (`.exe`, `.msi`) and ARM64 (`.exe`), and Linux x86_64 and ARM64 (`.AppImage`, `.deb`, `.rpm`), built by the new `release.yml` workflow. A new `ci.yml` runs the tests on Linux, Windows and macOS for every push. A test that compared paths with `/` was fixed so the suite passes on Windows.
 
 ## 0.1.0 (2026-12-17)
 
