@@ -30,7 +30,9 @@ App release: create and edit locks without leaving the app. Installers for macOS
 - The graph canvas is sized to its panel instead of the window, so it is no longer off-centre or clipped
 - The sidebar and page favicon use the new logo
 
-## memspine-mcp (unreleased)
+## memspine-mcp 0.1.4 (2026-12-18)
+
+MCP server only. Install with `npx -y memspine-mcp`, or use the `memspine.mcpb` bundle on the [mcp-v0.1.4 release](https://github.com/rachitgoyal1991/memspine/releases/tag/mcp-v0.1.4).
 
 ### Added
 - `get_lock` returns a `lineage` block that walks the whole replacement chain in one call: `earlier`, `later`, `current` (the binding locked decision at the end) and `is_current`. Merges, a missing id and replacement loops are handled. A `proposed` replacement does not displace the locked decision it targets.

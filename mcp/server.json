@@ -3,7 +3,7 @@
   "name": "io.github.rachitgoyal1991/memspine",
   "title": "memspine",
   "description": "Local decision memory for coding agents: check settled decisions before inventing policy.",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "websiteUrl": "https://rachitgoyal1991.github.io/memspine/",
   "repository": {
     "url": "https://github.com/rachitgoyal1991/memspine",
@@ -14,7 +14,7 @@
     {
       "registryType": "npm",
       "identifier": "memspine-mcp",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "transport": {
         "type": "stdio"
       },
@@ -28,8 +28,8 @@
     },
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/rachitgoyal1991/memspine/releases/download/mcp-v0.1.3/memspine.mcpb",
-      "fileSha256": "c5fe33f34ee7bc4d3b2125775fe0f56d0be74eb2b636150f8b60df3278657825",
+      "identifier": "https://github.com/rachitgoyal1991/memspine/releases/download/mcp-v0.1.4/memspine.mcpb",
+      "fileSha256": "5d96d675691fe2053e1881eb0851acef2be3a53216cac8f9e5438f8067f062fe",
       "transport": {
         "type": "stdio"
       }
