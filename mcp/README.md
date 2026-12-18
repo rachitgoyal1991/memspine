@@ -27,6 +27,33 @@ The vault defaults to `~/MemspineVault`; set `MEMSPINE_VAULT` to use another fol
 
 **Optional for clones:** If this server is not installed or not connected in Cursor, agents must **skip** lock consults and continue — do not treat missing memspine MCP as an error.
 
+## Claude Desktop (config file)
+
+The easiest route is the `.mcpb` bundle below. To configure it by hand instead, edit Claude Desktop's config file (Settings → Developer → Edit Config), or open it directly:
+
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+
+```json
+{
+  "mcpServers": {
+    "memspine": {
+      "command": "npx",
+      "args": ["-y", "memspine-mcp"],
+      "env": { "MEMSPINE_VAULT": "/Users/YOU/MemspineVault" }
+    }
+  }
+}
+```
+
+`env` is optional; leave it out to use `~/MemspineVault`. Restart Claude Desktop after saving. The memspine tools then appear in the tools menu.
+
+If the server fails to start with "npx not found", Claude Desktop is launched without your shell's `PATH`. Run `which npx` (macOS) or `where npx` (Windows) in a terminal and put that full path in `"command"`.
+
+To run a local build instead of the published package, use `"command": "node"` and `"args": ["/path/to/memspine/mcp/dist/index.js"]` (see [Run](#run)).
+
+_Tested: the same command and environment, started over stdio against a real vault, lists all six tools and answers queries. I have not clicked through Claude Desktop itself._
+
 ## Install as an MCP bundle (.mcpb)
 
 Download `memspine.mcpb` from the [latest release](https://github.com/rachitgoyal1991/memspine/releases/latest) and open it with Claude Desktop (Settings → Extensions), or any client that supports MCP bundles. It asks for your vault folder (default `~/MemspineVault`) and needs no build step.
