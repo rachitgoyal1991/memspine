@@ -57,3 +57,35 @@ if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches && "Intersect
   );
   targets.forEach((el) => io.observe(el));
 }
+
+// Point the main download buttons at the visitor's OS.
+(async () => {
+  const B = "https://github.com/rachitgoyal1991/memspine/releases/latest/download/";
+  const ua = navigator.userAgent || "";
+  const plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(ua);
+  if (isMobile) return;
+  let os = /Win/i.test(plat) || /Windows/i.test(ua) ? "win" : /Mac/i.test(plat) ? "mac" : /Linux|X11|CrOS/i.test(plat + ua) ? "linux" : null;
+  if (!os) return;
+
+  // Chromium can tell us the CPU; other browsers cannot, so fall back to the common case.
+  let arm = false;
+  try {
+    const h = await navigator.userAgentData?.getHighEntropyValues(["architecture"]);
+    arm = h?.architecture === "arm";
+  } catch {}
+
+  const pick = {
+    mac: { label: "Download for macOS", file: arm || !navigator.userAgentData ? "memspine_0.1.0_aarch64.dmg" : "memspine_0.1.0_x64.dmg" },
+    win: { label: "Download for Windows", file: arm ? "memspine_0.1.0_arm64-setup.exe" : "memspine_0.1.0_x64-setup.exe" },
+    linux: { label: "Download for Linux", file: arm ? "memspine_0.1.0_aarch64.AppImage" : "memspine_0.1.0_amd64.AppImage" },
+  }[os];
+
+  document.querySelectorAll("[data-dl]").forEach((a) => {
+    a.href = B + pick.file;
+    const label = a.querySelector("[data-dl-label]");
+    if (label) label.textContent = pick.label;
+    if (os !== "mac") a.querySelector("svg")?.remove();
+  });
+  document.querySelector('.dl-card[data-os="' + os + '"]')?.classList.add("is-yours");
+})();

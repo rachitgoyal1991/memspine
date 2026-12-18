@@ -833,3 +833,48 @@ code {
 }
 
 .hero__meta--dl { margin-top: 0.5rem; }
+
+/* download grid */
+.dl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  max-width: 880px;
+  margin: 28px auto 8px;
+  text-align: left;
+}
+.dl-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+}
+.dl-card.is-yours {
+  border-color: var(--teal-deep);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--teal) 30%, transparent);
+}
+.dl-card h3 {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+}
+.dl-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.dl-card a {
+  color: var(--text);
+  text-decoration: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.92rem;
+}
+.dl-card a:hover { color: var(--teal); }
+.dl-card a span {
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 0.8rem;
+}
