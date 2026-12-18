@@ -37,3 +37,9 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: cargo test --manifest-path src-tauri/Cargo.toml --lib
+
+      - name: MCP server tests
+        working-directory: mcp
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
