@@ -35,7 +35,7 @@ xattr -dr com.apple.quarantine /Applications/memspine.app
 
 **Linux:** for the AppImage, run `chmod +x memspine_0.1.0_amd64.AppImage` and then start it. For the packages, use `sudo apt install ./memspine_0.1.0_amd64.deb` or `sudo dnf install ./memspine-0.1.0-1.x86_64.rpm` (swap in the `arm64` / `aarch64` files on ARM).
 
-Every installer is built by [GitHub Actions](.github/workflows/release.yml), and the test suite runs on Linux, Windows and macOS for every push. I've only run the app by hand on macOS, so please [open an issue](https://github.com/rachitgoyal1991/memspine/issues) if something is off on your platform. You can also build from source (see [Dev](#dev)).
+Every installer is built by [GitHub Actions](.github/workflows/release.yml), and the test suite runs on Linux, Windows and macOS for every push. I've run the app by hand on macOS, and launched the Linux ARM64 build in an Ubuntu 22.04 container (it installs, creates the vault, and renders the locks and the 2D and 3D graph). The Windows and Linux x86_64 installers have only been built and unit-tested so far, so please [open an issue](https://github.com/rachitgoyal1991/memspine/issues) if something is off on your platform. You can also build from source (see [Dev](#dev)).
 
 ## What it does
 

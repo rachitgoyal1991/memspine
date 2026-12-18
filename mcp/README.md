@@ -48,11 +48,20 @@ The easiest route is the `.mcpb` bundle below. To configure it by hand instead, 
 
 `env` is optional; leave it out to use `~/MemspineVault`. Restart Claude Desktop after saving. The memspine tools then appear in the tools menu.
 
-If the server fails to start with "npx not found", Claude Desktop is launched without your shell's `PATH`. Run `which npx` (macOS) or `where npx` (Windows) in a terminal and put that full path in `"command"`.
+Claude Desktop starts servers without your shell's `PATH`, so `npx` (and the `node` it needs) can go missing, especially with nvm, Volta or Homebrew. If the server fails to start with "spawn npx ENOENT" or "env: node: No such file or directory", add the folder that holds `node` to `PATH` in `env`. Find it with `dirname "$(which node)"` (macOS and Linux) or `where node` (Windows):
+
+```json
+"env": {
+  "PATH": "/Users/YOU/.nvm/versions/node/v22.0.0/bin:/usr/bin:/bin",
+  "MEMSPINE_VAULT": "/Users/YOU/MemspineVault"
+}
+```
+
+Using the full path to `npx` in `"command"` is not enough on its own: `npx` itself needs `node` on `PATH`.
 
 To run a local build instead of the published package, use `"command": "node"` and `"args": ["/path/to/memspine/mcp/dist/index.js"]` (see [Run](#run)).
 
-_Tested: the same command and environment, started over stdio against a real vault, lists all six tools and answers queries. I have not clicked through Claude Desktop itself._
+_Tested: the server was started over stdio with a minimal `PATH`, the way Claude Desktop launches it, against a real vault. A bare `npx` failed with ENOENT, the full path to `npx` alone failed with "node: No such file", and adding node's folder to `PATH` in `env` worked (6 tools, queries answered). I have not clicked through Claude Desktop itself._
 
 ## Install as an MCP bundle (.mcpb)
 

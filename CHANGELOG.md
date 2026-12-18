@@ -32,4 +32,4 @@ First public release.
 
 ### Known limitations
 - Installers are unsigned (macOS not notarized, Windows not code-signed)
-- The app has only been run by hand on macOS; every installer is built in CI, which also runs the tests on Linux, Windows and macOS
+- Hand-tested on macOS (Apple Silicon) and Linux ARM64 (Ubuntu 22.04 container); the Windows and Linux x86_64 installers are built in CI, which also runs the tests on Linux, Windows and macOS, but have not been launched by hand
