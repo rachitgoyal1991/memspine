@@ -30,7 +30,7 @@
   },
   "tools": [
     { "name": "query_locks", "description": "Search the user's decision locks (durable, human-approved decisions) by keyword, status and repo. Call before proposing policy; only \"locked\" is binding. Results list locked first." },
-    { "name": "get_lock", "description": "Fetch the full text of one decision lock by its exact id from query_locks, including which locks it supersedes or is superseded by." },
+    { "name": "get_lock", "description": "Fetch the full text of one decision lock by its exact id from query_locks, including its whole replacement chain and which lock is the current decision." },
     { "name": "query_inbox", "description": "Search unreviewed candidate decisions in the inbox. Not authoritative until promoted to a lock." },
     { "name": "get_inbox_item", "description": "Fetch the full text of one inbox item by its exact id from query_inbox." },
     { "name": "query_notes", "description": "Search free-form vault notes: supporting context, not binding decisions." },

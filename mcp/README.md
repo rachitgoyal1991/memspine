@@ -98,11 +98,13 @@ Vault: `MEMSPINE_VAULT` or `~/MemspineVault`.
 | Tool | Purpose | Authority |
 |------|---------|-----------|
 | `query_locks` | Search locks. Filter by `status` (prefer `locked`) and `repo`; `limit` caps the list (default 25) | **Must consult** before inventing policy |
-| `get_lock` | Fetch one lock by id, with `repos`, `supersedes` and `superseded_by` so you can follow a decision to its current version | **Must consult** |
+| `get_lock` | Fetch one lock by id, with `repos`, `supersedes`, `superseded_by` and a `lineage` block that walks the whole replacement chain (see below) | **Must consult** |
 | `query_inbox` | Search active inbox items (`limit` supported) | Read-only awareness — not authority until promote |
 | `get_inbox_item` | Fetch one inbox stub by id | Read-only awareness |
 | `query_notes` | Search vault notes (`limit` supported) | Supplementary context |
 | `get_note` | Fetch one note by id | Supplementary context |
+
+`get_lock` answers "is this still the decision?" in one call. `lineage.earlier` lists every lock this one replaced and `lineage.later` every lock that replaced it (nearest first, each with id, title and status), `lineage.current` names the binding `locked` lock at the end of the chain, and `lineage.is_current` is true when that is the lock you asked for. A `proposed` replacement does not count, because a draft is not binding yet. Ids that point at no lock are listed with `missing: true`.
 
 Search results list **locked** decisions first, then proposed, then superseded. Every search response includes `count` (returned), `total` (matched) and `truncated`, so an agent knows when to narrow its query.
 

@@ -44,6 +44,20 @@ before(async () => {
   lock("page-draft-v1", { title: "Page size cap", status: "proposed", repos: ["api"], body: "pagination cap" });
   lock("web-only-v1", { title: "Web caching", repos: ["web"], body: "pagination of the web feed" });
   lock("global-v1", { title: "Global rule", body: "pagination everywhere" });
+  // replacement chains (no word "pagination" or "bulkword", so the other tests' counts hold)
+  lock("chain-a-v1", { title: "Chain A", status: "superseded", body: "alpha" });
+  lock("chain-b-v1", { title: "Chain B", status: "superseded", supersedes: ["chain-a-v1"], body: "beta" });
+  lock("chain-c-v1", { title: "Chain C", supersedes: ["chain-b-v1"], body: "gamma" });
+  lock("draft-v1", { title: "Draft target", body: "delta" });
+  lock("draft-next-v1", { title: "Draft successor", status: "proposed", supersedes: ["draft-v1"], body: "epsilon" });
+  lock("merge-1-v1", { title: "Merge 1", status: "superseded", body: "zeta" });
+  lock("merge-2-v1", { title: "Merge 2", status: "superseded", body: "eta" });
+  lock("merge-3-v1", { title: "Merge 3", supersedes: ["merge-1-v1", "merge-2-v1"], body: "theta" });
+  lock("ghost-v1", { title: "Ghost link", supersedes: ["no-such-lock-v0"], body: "iota" });
+  lock("loop-x-v1", { title: "Loop X", status: "superseded", supersedes: ["loop-y-v1"], body: "kappa" });
+  lock("loop-y-v1", { title: "Loop Y", status: "superseded", supersedes: ["loop-x-v1"], body: "lambda" });
+  lock("lonely-v1", { title: "No links", body: "mu" });
+  lock("unborn-v1", { title: "Not binding yet", status: "proposed", body: "nu" });
   for (let i = 0; i < 30; i++) lock(`bulk-${String(i).padStart(2, "0")}-v1`, { title: `Bulk ${String(i).padStart(2, "0")}`, body: "bulkword" });
   fs.writeFileSync(path.join(vault, "notes", "n1.md"), "---\nid: n1\ntitle: Note one\n---\nhello note\n");
   client = new Client({ name: "test", version: "1" });
@@ -137,4 +151,73 @@ test("query_notes and query_inbox accept a limit", async () => {
   const i = await call("query_inbox", { query: "anything" });
   assert.equal(i.data.count, 0);
   assert.equal(i.data.total, 0);
+});
+
+const ids = (refs) => refs.map((r) => r.id);
+const lineage = async (id) => (await call("get_lock", { id })).data.lineage;
+
+test("lineage walks a whole chain from either end and from the middle", async () => {
+  const oldest = await lineage("chain-a-v1");
+  assert.deepEqual(ids(oldest.earlier), []);
+  assert.deepEqual(ids(oldest.later), ["chain-b-v1", "chain-c-v1"], "nearest first");
+  assert.deepEqual(oldest.current, ["chain-c-v1"]);
+  assert.equal(oldest.is_current, false);
+
+  const middle = await lineage("chain-b-v1");
+  assert.deepEqual(ids(middle.earlier), ["chain-a-v1"]);
+  assert.deepEqual(ids(middle.later), ["chain-c-v1"]);
+  assert.deepEqual(middle.current, ["chain-c-v1"]);
+
+  const newest = await lineage("chain-c-v1");
+  assert.deepEqual(ids(newest.earlier), ["chain-b-v1", "chain-a-v1"], "nearest first");
+  assert.deepEqual(newest.later, []);
+  assert.deepEqual(newest.current, ["chain-c-v1"]);
+  assert.equal(newest.is_current, true);
+  assert.deepEqual(newest.earlier[0], { id: "chain-b-v1", title: "Chain B", status: "superseded" });
+});
+
+test("a lock with no links is its own current decision; a draft is not current", async () => {
+  const alone = await lineage("lonely-v1");
+  assert.deepEqual([alone.earlier, alone.later, alone.current, alone.is_current], [[], [], ["lonely-v1"], true]);
+  const draft = await lineage("unborn-v1");
+  assert.deepEqual(draft.current, [], "a proposed lock is not a binding decision");
+  assert.equal(draft.is_current, false);
+});
+
+test("a proposed replacement does not displace the locked decision it targets", async () => {
+  const locked = await lineage("draft-v1");
+  assert.deepEqual(ids(locked.later), ["draft-next-v1"], "the draft is listed...");
+  assert.deepEqual(locked.current, ["draft-v1"], "...but the old lock still binds");
+  assert.equal(locked.is_current, true);
+});
+
+test("a merge lists both ancestors, and each ancestor points at the merged lock", async () => {
+  const merged = await lineage("merge-3-v1");
+  assert.deepEqual(ids(merged.earlier).sort(), ["merge-1-v1", "merge-2-v1"]);
+  assert.deepEqual(merged.current, ["merge-3-v1"]);
+  for (const old of ["merge-1-v1", "merge-2-v1"]) {
+    const l = await lineage(old);
+    assert.deepEqual(l.current, ["merge-3-v1"]);
+    assert.equal(l.is_current, false);
+  }
+});
+
+test("an id that points at no lock is reported, not skipped or fatal", async () => {
+  const l = await lineage("ghost-v1");
+  assert.deepEqual(l.earlier, [{ id: "no-such-lock-v0", missing: true }]);
+  assert.deepEqual(l.current, ["ghost-v1"]);
+});
+
+test("a replacement cycle terminates and lists each lock once", async () => {
+  const l = await lineage("loop-x-v1");
+  assert.deepEqual(ids(l.earlier), ["loop-y-v1"]);
+  assert.deepEqual(ids(l.later), ["loop-y-v1"]);
+  assert.deepEqual(l.current, [], "nothing in a loop of superseded locks is binding");
+});
+
+test("direct links are unchanged next to the new lineage block", async () => {
+  const g = (await call("get_lock", { id: "chain-b-v1" })).data;
+  assert.deepEqual(g.supersedes, ["chain-a-v1"]);
+  assert.deepEqual(g.superseded_by, ["chain-c-v1"]);
+  assert.ok(g.lineage && Array.isArray(g.lineage.earlier));
 });

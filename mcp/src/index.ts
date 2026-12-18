@@ -116,6 +116,55 @@ function listNotes() {
   return listMdInDir("notes");
 }
 
+type LockRow = ReturnType<typeof listLocks>[number];
+type LockRef = { id: string; title?: string; status?: string; missing?: true };
+
+/**
+ * The whole replacement chain around one lock, not just its direct neighbours.
+ *  - earlier: every lock it replaced, directly or through others, nearest first
+ *  - later: every lock that replaced it, directly or through others, nearest first
+ *  - current: the binding (status "locked") lock(s) at the end of the chain. A lock that only
+ *    a draft ("proposed") lock supersedes is still current, because the draft is not binding yet.
+ * Ids that point at no lock are listed with missing: true. Cycles and merges are handled.
+ */
+function lineageOf(lock: LockRow, all: LockRow[]) {
+  const byId = new Map(all.map((l) => [l.id, l]));
+  const ref = (id: string): LockRef => {
+    const l = byId.get(id);
+    return l ? { id: l.id, title: l.title, status: l.status } : { id, missing: true };
+  };
+  const successorsOf = (id: string) => all.filter((l) => l.supersedes.includes(id)).map((l) => l.id);
+  const walk = (start: string[], next: (id: string) => string[]) => {
+    const seen = new Set<string>([lock.id]);
+    const out: string[] = [];
+    const queue = [...start];
+    while (queue.length) {
+      const id = queue.shift()!;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push(id);
+      queue.push(...next(id));
+    }
+    return out;
+  };
+  const earlierIds = walk(lock.supersedes, (id) => byId.get(id)?.supersedes ?? []);
+  const laterIds = walk(successorsOf(lock.id), successorsOf);
+
+  const chain = [lock, ...laterIds.map((id) => byId.get(id)).filter((l): l is LockRow => !!l)];
+  const binding = chain.filter((l) => l.status === "locked");
+  const bindingIds = new Set(binding.map((l) => l.id));
+  const current = binding
+    .filter((l) => !walk(successorsOf(l.id), successorsOf).some((id) => id !== l.id && bindingIds.has(id)))
+    .map((l) => l.id);
+
+  return {
+    earlier: earlierIds.map(ref),
+    later: laterIds.map(ref),
+    current,
+    is_current: current.includes(lock.id),
+  };
+}
+
 /** Every tool only reads markdown files in the local vault. */
 const READ_ONLY = {
   readOnlyHint: true,
@@ -190,7 +239,7 @@ server.tool(
 
 server.tool(
   "get_lock",
-  "Fetch the full text of one decision lock by its exact id, as returned by query_locks. Use this after a search hit when the 500-character excerpt is not enough to apply the decision. Returns JSON {id, title, status, repos, supersedes, superseded_by, created, updated, path, body}, where body is the complete markdown, supersedes lists the lock ids this one replaced, and superseded_by lists the lock ids that replaced this one (check it before relying on a lock: if it is not empty, follow the chain to the current decision). If no lock has that id, returns an error result {error: \"not_found\", id, vault}; ids are exact matches, so search with query_locks if unsure. Read-only.",
+  "Fetch the full text of one decision lock by its exact id, as returned by query_locks. Use this after a search hit when the 500-character excerpt is not enough to apply the decision. Returns JSON {id, title, status, repos, supersedes, superseded_by, lineage, created, updated, path, body}, where body is the complete markdown, supersedes and superseded_by are the direct links, and lineage walks the whole replacement chain in one call: lineage.earlier lists every lock this one replaced, lineage.later every lock that replaced it (each {id, title, status}, nearest first; an id with no lock is {id, missing: true}), lineage.current lists the id(s) of the binding \"locked\" decision at the end of the chain, and lineage.is_current is true when this lock is that decision. Check is_current before relying on a lock: if it is false, read the lock named in lineage.current instead. A \"proposed\" replacement does not count, because a draft is not binding yet. If no lock has that id, returns an error result {error: \"not_found\", id, vault}; ids are exact matches, so search with query_locks if unsure. Read-only.",
   {
     id: z.string().describe("Exact lock id from the lock's frontmatter, e.g. \"api-pagination-v1\" (not the title or file path). Get it from a query_locks result."),
   },
@@ -208,9 +257,9 @@ server.tool(
         isError: true,
       };
     }
-    const supersededBy = listLocks()
-      .filter((l) => l.supersedes.includes(lock.id))
-      .map((l) => l.id);
+    const all = listLocks();
+    const supersededBy = all.filter((l) => l.supersedes.includes(lock.id)).map((l) => l.id);
+    const lineage = lineageOf(lock, all);
     return {
       content: [
         {
@@ -223,6 +272,7 @@ server.tool(
               repos: lock.repos,
               supersedes: lock.supersedes,
               superseded_by: supersededBy,
+              lineage,
               created: lock.created,
               updated: lock.updated,
               path: lock.path,
