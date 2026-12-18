@@ -1,0 +1,27 @@
+name: Link check
+
+# Fails if a download link on the live site or in the READMEs is broken, or if a page
+# links to releases/latest/download (which breaks when another release becomes "latest").
+on:
+  workflow_run:
+    workflows: ["Deploy website"]
+    types: [completed]
+  release:
+    types: [published, edited]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait briefly for Pages and release assets to settle
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+        run: sleep 60
+      - name: Check every release link
+        run: scripts/check-links.sh
