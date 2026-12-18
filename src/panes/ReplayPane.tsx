@@ -128,8 +128,9 @@ export function ReplayPane({
           Decision timeline on the vault graph. Code footprint → mindwalk.
         </p>
         {mindwalk && !mindwalk.installed && (
-          <p className="banner replay-install-hint">
-            mindwalk not installed. See docs/MINDWALK.md
+          <p className="hint replay-install-hint">
+            Optional: install <b>mindwalk</b> to see the code footprint behind each decision. Replay
+            works without it. See docs/MINDWALK.md.
           </p>
         )}
         <button type="button" className="linkish" onClick={() => void load()}>

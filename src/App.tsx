@@ -6,6 +6,7 @@ import { NotesPane } from "./panes/NotesPane";
 import { ReposPane } from "./panes/ReposPane";
 import { ReplayPane } from "./panes/ReplayPane";
 import { SettingsPane } from "./panes/SettingsPane";
+import { Welcome } from "./Welcome";
 import { AppearanceToggle } from "./theme/AppearanceToggle";
 import { useAppearance } from "./theme/useAppearance";
 import "./App.css";
@@ -209,6 +210,8 @@ function App() {
 
         {error && <div className="banner">{error}</div>}
 
+        {pane === "locks" && native && <Welcome vaultRoot={vaultRoot} />}
+
         {pane === "locks" && (
           <div className="split">
             <ul className="list">
@@ -306,7 +309,7 @@ function App() {
         )}
 
         {pane === "notes" && (
-          <NotesPane native={native} reloadKey={vaultRoot} query={notesQuery} />
+          <NotesPane native={native} reloadKey={vaultRoot} query={notesQuery} vaultRoot={vaultRoot} />
         )}
 
         {pane === "graph" && (

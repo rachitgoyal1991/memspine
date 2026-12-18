@@ -1707,3 +1707,49 @@ nav {
     grid-template-columns: 1fr;
   }
 }
+
+.hint {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface-2, rgba(127, 127, 127, 0.1));
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.welcome {
+  margin: 12px 16px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2, rgba(127, 127, 127, 0.1));
+  font-size: 13px;
+  line-height: 1.5;
+}
+.welcome p {
+  margin: 6px 0;
+  color: var(--muted);
+}
+.welcome-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.welcome-cmd {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.welcome-cmd code {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--bg, rgba(0, 0, 0, 0.2));
+  border: 1px solid var(--border);
+  font-size: 12px;
+}

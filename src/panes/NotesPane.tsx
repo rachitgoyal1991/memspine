@@ -19,9 +19,10 @@ export type NotesPaneProps = {
   native: boolean;
   reloadKey?: string;
   query?: string;
+  vaultRoot?: string;
 };
 
-export function NotesPane({ native, reloadKey, query = "" }: NotesPaneProps) {
+export function NotesPane({ native, reloadKey, query = "", vaultRoot }: NotesPaneProps) {
   const [notes, setNotes] = useState<NoteSummary[]>([]);
   const [selected, setSelected] = useState<NoteDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,8 +76,14 @@ export function NotesPane({ native, reloadKey, query = "" }: NotesPaneProps) {
         ))}
         {notes.length === 0 && (
           <li className="empty">
+            {query.trim() ? (
+              "No notes match."
+            ) : (
+              <>
             No notes yet — add markdown under{" "}
-            <code>~/MemspineVault/notes/</code> and Refresh.
+            <code>{vaultRoot ? `${vaultRoot}/notes/` : "your vault's notes/ folder"}</code> and Refresh.
+              </>
+            )}
           </li>
         )}
       </ul>
