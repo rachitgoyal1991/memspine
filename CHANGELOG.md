@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 (2026-12-18)
+
+App release: pick your vault folder, and sample locks stay deleted. Installers for macOS, Windows and Linux are attached to the [v0.1.2 release](https://github.com/rachitgoyal1991/memspine/releases/tag/v0.1.2). The v0.1.1 installers were rebuilt from this same code, so a copy of v0.1.1 downloaded earlier is older.
 
 ### Added
 - **Browse…** button in Settings to pick the vault folder instead of typing a path

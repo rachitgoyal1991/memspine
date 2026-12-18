@@ -1,6 +1,6 @@
 [package]
 name = "memspine"
-version = "0.1.1"
+version = "0.1.2"
 description = "memspine — local decision OS for agent orchestration"
 authors = ["Rachit Goyal"]
 license = "MIT"
