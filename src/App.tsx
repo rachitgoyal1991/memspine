@@ -49,6 +49,10 @@ function App() {
   const [notesQuery, setNotesQuery] = useState("");
   const [native, setNative] = useState(true);
   const [creating, setCreating] = useState(false);
+  const [editingBody, setEditingBody] = useState(false);
+  const [bodyDraft, setBodyDraft] = useState("");
+  const [bodyError, setBodyError] = useState<string | null>(null);
+  const [bodySaving, setBodySaving] = useState(false);
   const [graphHighlightIds, setGraphHighlightIds] = useState<string[]>([]);
   const [mindwalkEmbedRequest, setMindwalkEmbedRequest] =
     useState<MindwalkEmbedRequest | null>(null);
@@ -89,9 +93,17 @@ function App() {
     return () => window.clearTimeout(t);
   }, [locksQuery, native, pane]);
 
+  const bodyDirty = editingBody && selected !== null && bodyDraft !== selected.body.trim();
+
   async function openLock(lock: { path: string }) {
     if (!native) return;
+    if (bodyDirty) {
+      setError("You have unsaved edits. Save or cancel them before opening another lock.");
+      return;
+    }
+    setError(null);
     setCreating(false);
+    setEditingBody(false);
     try {
       const detail = await invoke<LockDetail>("read_lock", { path: lock.path });
       setSelected(detail);
@@ -107,6 +119,33 @@ function App() {
     setLocksQuery("");
     await refresh();
     await openLock(created);
+  }
+
+  function startEditBody() {
+    if (!selected) return;
+    setBodyDraft(selected.body.trim());
+    setBodyError(null);
+    setEditingBody(true);
+  }
+
+  async function saveBody() {
+    if (!native || !selected || bodySaving) return;
+    setBodySaving(true);
+    setBodyError(null);
+    try {
+      const updated = await invoke<LockDetail>("update_lock_body", {
+        path: selected.path,
+        expectedRaw: selected.raw,
+        body: bodyDraft,
+      });
+      setSelected(updated);
+      setEditingBody(false);
+      await refresh();
+    } catch (e) {
+      setBodyError(String(e));
+    } finally {
+      setBodySaving(false);
+    }
   }
 
   async function saveLockStatus() {
@@ -230,6 +269,12 @@ function App() {
                   type="button"
                   className="btn-outline"
                   onClick={() => {
+                    if (bodyDirty) {
+                      setError("You have unsaved edits. Save or cancel them first.");
+                      return;
+                    }
+                    setError(null);
+                    setEditingBody(false);
                     setCreating(true);
                     setSelected(null);
                   }}
@@ -324,7 +369,56 @@ function App() {
                       Save supersedes
                     </button>
                   </div>
-                  <pre className="body">{selected.body.trim()}</pre>
+                  {editingBody ? (
+                    <div className="body-editor">
+                      {selected.status === "locked" && (
+                        <p className="hint">
+                          This lock is <b>locked</b>: agents treat it as settled. Edit it to fix wording or add
+                          detail. If the decision itself has changed, create a new lock that supersedes this one
+                          instead.
+                        </p>
+                      )}
+                      <textarea
+                        value={bodyDraft}
+                        onChange={(e) => setBodyDraft(e.target.value)}
+                        rows={16}
+                        spellCheck
+                        aria-label="Lock body (markdown)"
+                        autoFocus
+                      />
+                      {bodyError && <p className="banner">{bodyError}</p>}
+                      <div className="new-lock-actions">
+                        <button
+                          type="button"
+                          className="btn"
+                          disabled={bodySaving || !bodyDraft.trim() || !bodyDirty}
+                          onClick={() => void saveBody()}
+                        >
+                          {bodySaving ? "Saving…" : "Save body"}
+                        </button>
+                        <button
+                          type="button"
+                          className="linkish"
+                          disabled={bodySaving}
+                          onClick={() => {
+                            setEditingBody(false);
+                            setBodyError(null);
+                          }}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="body-head">
+                        <button type="button" className="btn-outline" onClick={startEditBody}>
+                          Edit body
+                        </button>
+                      </div>
+                      <pre className="body">{selected.body.trim()}</pre>
+                    </>
+                  )}
                 </>
               ) : (
                 <p className="empty">Select a lock</p>

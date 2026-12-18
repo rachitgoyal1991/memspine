@@ -863,6 +863,54 @@ fn inbox_archive_dir(root: &Path) -> PathBuf {
     root.join("inbox").join("archive")
 }
 
+/// Replace a lock's markdown body, keeping its frontmatter and bumping `updated:`.
+/// `expected_raw` is the file content the caller last read; if the file has changed since
+/// (an agent, Obsidian or another window edited it) nothing is written.
+pub fn update_lock_body(
+    root: &Path,
+    path: &str,
+    expected_raw: &str,
+    body: &str,
+) -> Result<DecisionLockDetail, String> {
+    let path_buf = PathBuf::from(path);
+    let canon = fs::canonicalize(&path_buf).map_err(|e| e.to_string())?;
+    let locks_dir = fs::canonicalize(root.join("locks")).map_err(|e| e.to_string())?;
+    if !canon.starts_with(&locks_dir) || canon.extension().and_then(|e| e.to_str()) != Some("md") {
+        return Err("path must be a markdown file under the vault's locks/ folder".into());
+    }
+
+    let current = fs::read_to_string(&canon).map_err(|e| e.to_string())?;
+    if current != expected_raw {
+        return Err(
+            "this lock changed on disk after you opened it; reopen it to see the latest, then edit again"
+                .into(),
+        );
+    }
+
+    let body = body.replace("\r\n", "\n");
+    let body = body.trim();
+    if body.is_empty() {
+        return Err("the body cannot be empty".into());
+    }
+
+    let (front, _old_body) = split_markdown(&current);
+    let updated = if front.is_empty() && !current.starts_with("---\n") {
+        format!("{body}\n")
+    } else {
+        let new_front = set_frontmatter_field(&front, "updated", &today_ymd());
+        format!("---\n{new_front}\n---\n\n{body}\n")
+    };
+
+    let tmp = canon.with_extension("md.tmp");
+    fs::write(&tmp, &updated).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, &canon).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        e.to_string()
+    })?;
+    let _ = rebuild_graph(root);
+    read_lock(&canon.display().to_string())
+}
+
 fn lock_path_for_id(root: &Path, id: &str) -> PathBuf {
     root.join("locks").join(format!("{id}.md"))
 }
@@ -1964,5 +2012,79 @@ mod create_lock_tests {
         let d = today_ymd();
         assert_eq!(d.len(), 10);
         assert!(d.starts_with("20"), "{d}");
+    }
+}
+
+#[cfg(test)]
+mod update_lock_body_tests {
+    use super::*;
+    use std::fs;
+
+    fn vault_with_lock(name: &str) -> (PathBuf, String) {
+        let dir = std::env::temp_dir().join(format!("memspine-editbody-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("locks")).unwrap();
+        let d = create_lock(&dir, "Edit me", None, "locked", &["r1".into()], "## Decision\n\nOld text.\n").unwrap();
+        (dir, d.path)
+    }
+
+    #[test]
+    fn replaces_body_and_keeps_frontmatter() {
+        let (dir, path) = vault_with_lock("ok");
+        let before = read_lock(&path).unwrap();
+        let after = update_lock_body(&dir, &path, &before.raw, "## Decision\n\nNew text.\n\n## Why\n\nBecause.").unwrap();
+        assert!(after.body.contains("New text."));
+        assert!(!after.body.contains("Old text."));
+        assert_eq!(after.id, before.id);
+        assert_eq!(after.title, before.title);
+        assert_eq!(after.status, "locked");
+        assert_eq!(after.repos, vec!["r1"]);
+        assert!(after.raw.contains(&format!("updated: {}", today_ymd())));
+        assert!(after.raw.starts_with("---\n"));
+        assert!(!dir.join("locks/edit-me-v1.md.tmp").exists());
+        // still a valid lock in search and graph
+        assert_eq!(search_locks(&dir, "because").unwrap().len(), 1);
+    }
+
+    #[test]
+    fn refuses_when_the_file_changed_on_disk() {
+        let (dir, path) = vault_with_lock("conflict");
+        let stale = read_lock(&path).unwrap().raw;
+        fs::write(&path, format!("{stale}\nAn agent added this line.\n")).unwrap();
+        let err = update_lock_body(&dir, &path, &stale, "mine").unwrap_err();
+        assert!(err.contains("changed on disk"), "{err}");
+        let on_disk = fs::read_to_string(&path).unwrap();
+        assert!(on_disk.contains("An agent added this line."), "other edit must survive");
+        assert!(!on_disk.contains("mine"));
+    }
+
+    #[test]
+    fn rejects_empty_body_and_paths_outside_locks() {
+        let (dir, path) = vault_with_lock("bad");
+        let raw = read_lock(&path).unwrap().raw;
+        assert!(update_lock_body(&dir, &path, &raw, "  \n ").is_err());
+
+        let outside = dir.join("notes");
+        fs::create_dir_all(&outside).unwrap();
+        let note = outside.join("n.md");
+        fs::write(&note, "---\nid: n\n---\nhi\n").unwrap();
+        let err = update_lock_body(&dir, &note.display().to_string(), "---\nid: n\n---\nhi\n", "x").unwrap_err();
+        assert!(err.contains("locks/"), "{err}");
+        assert!(update_lock_body(&dir, &dir.join("locks/../notes/n.md").display().to_string(), "x", "x").is_err());
+        assert_eq!(fs::read_to_string(&note).unwrap(), "---\nid: n\n---\nhi\n");
+    }
+
+    #[test]
+    fn handles_crlf_and_files_without_frontmatter() {
+        let (dir, path) = vault_with_lock("crlf");
+        let raw = read_lock(&path).unwrap().raw;
+        let d = update_lock_body(&dir, &path, &raw, "line one\r\nline two").unwrap();
+        assert!(d.body.contains("line one\nline two"));
+        assert!(!d.raw.contains('\r'));
+
+        let bare = dir.join("locks/bare.md");
+        fs::write(&bare, "just text\n").unwrap();
+        let d = update_lock_body(&dir, &bare.display().to_string(), "just text\n", "edited").unwrap();
+        assert_eq!(d.raw, "edited\n");
     }
 }

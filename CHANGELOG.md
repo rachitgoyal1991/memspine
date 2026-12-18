@@ -4,6 +4,7 @@
 
 ### Added
 - **New lock** in the Locks pane: create a decision lock from the app (title, optional id, proposed or locked, repos, markdown body). The id defaults to a slug of the title plus `-v1`, bumps to `-v2` if taken, and an explicit id is never overwritten.
+- **Edit body** on a lock: edit its markdown in the app. Frontmatter is kept and `updated:` is bumped. A save is refused if the file changed on disk after you opened it (an agent or Obsidian edited it), so nobody's edit is silently overwritten, and the editor warns that locked locks are settled decisions.
 - First-run welcome note with a copy-paste command to connect an agent over MCP
 
 ### Changed

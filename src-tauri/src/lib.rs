@@ -80,6 +80,16 @@ fn update_lock_status(path: String, status: String) -> Result<DecisionLockDetail
 }
 
 #[tauri::command]
+fn update_lock_body(
+    path: String,
+    expected_raw: String,
+    body: String,
+) -> Result<DecisionLockDetail, String> {
+    let r = root();
+    vault::update_lock_body(&r, &path, &expected_raw, &body)
+}
+
+#[tauri::command]
 fn update_lock_supersedes(
     path: String,
     supersedes: Vec<String>,
@@ -291,6 +301,7 @@ pub fn run() {
             read_lock,
             create_lock,
             update_lock_status,
+            update_lock_body,
             update_lock_supersedes,
             search_locks,
             search_notes,

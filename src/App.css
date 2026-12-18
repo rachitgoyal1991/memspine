@@ -1809,3 +1809,25 @@ nav {
   gap: 14px;
   align-items: center;
 }
+
+.body-head {
+  display: flex;
+  justify-content: flex-end;
+  margin: 12px 0 4px;
+}
+.body-editor {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.body-editor textarea {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface, transparent);
+  color: var(--text);
+  resize: vertical;
+}
