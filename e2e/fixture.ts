@@ -45,6 +45,25 @@ export const fixture = {
       { from: "retry-backoff-v1", to: "cursor-pagination-v1", kind: "wikilink" },
     ],
   },
+  sessions: [
+    { id: "grill-1", label: "Grill: pagination review", source: "grill", path: "sessions/grill-1.md", repo_path: "/demo/acme-api" },
+    { id: "tr-1", label: "Transcript: retry design", source: "transcript", path: "sessions/tr-1.jsonl", repo_path: null as string | null },
+  ],
+  timelines: {
+    "sessions/grill-1.md": [
+      { index: 0, label: "Opening question", body: "Which pagination style?", lock_ids: ["cursor-pagination-v1"], file_touches: [{ path: "src/api/list.ts", kind: "read" }] },
+      { index: 1, label: "Decision reached", body: "Cursor pagination everywhere.", lock_ids: [], file_touches: [{ path: "src/api/list.ts", kind: "edited" }, { path: "src/api/page.ts", kind: "read" }] },
+    ],
+    "sessions/tr-1.jsonl": [] as unknown[],
+  } as Record<string, unknown[]>,
+  inbox: [
+    { id: "grill-cache-ttl", title: "Cache TTL is 60 seconds", source: "grill", path: "inbox/grill-cache-ttl.md", replay_path: null, repo_path: null, body: "## Decision\n\nCache entries live 60 seconds." },
+    { id: "agents-lint-rule", title: "Run lint before commit", source: "agents-md", path: "inbox/agents-lint-rule.md", replay_path: null, repo_path: null, body: "## Decision\n\nAlways run lint." },
+  ],
+  repoFiles: {
+    "acme-api": [{ id: "acme-api-overlay", title: "acme-api overlay", path: "repos/acme-api/overlay.md", body: "Notes that only apply to acme-api." }],
+    memspine: [],
+  } as Record<string, { id: string; title: string; path: string; body: string }[]>,
   // Folders the Settings "Browse" test can pick, as the folder check would see them.
   folders: {
     "/demo/Notes": { exists: true, is_vault: true, entries: 6 },

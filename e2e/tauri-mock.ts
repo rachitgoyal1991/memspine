@@ -6,6 +6,8 @@ export type MockOptions = {
   dialogResult?: string | null;
   /** The MEMSPINE_VAULT value, if the test wants to show the override notice. */
   envOverride?: string | null;
+  /** Pretend the optional mindwalk tool is installed. */
+  mindwalk?: boolean;
 };
 
 /**
@@ -25,6 +27,10 @@ export async function installTauriMock(page: Page, opts: MockOptions = {}) {
         if (!l) throw `not found: ${path}`;
         return l;
       };
+      const addInboxStub = (source: string) => {
+        const n = state.inbox.length + 1;
+        state.inbox.push({ id: `scan-${source}-${n}`, title: `Found by ${source} scan ${n}`, source, path: `inbox/scan-${source}-${n}.md`, replay_path: null, repo_path: null, body: "## Decision\n\nFrom a scan." });
+      };
       const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
       const h: Record<string, (a: any) => unknown> = {
@@ -40,7 +46,11 @@ export async function installTauriMock(page: Page, opts: MockOptions = {}) {
         },
         list_locks: () => state.locks.map(summ),
         search_locks: (a) => state.locks.filter((l) => `${l.id} ${l.title} ${l.body}`.toLowerCase().includes(String(a.query || "").toLowerCase())).map(summ),
-        read_lock: (a) => clone(find(a.path)),
+        read_lock: (a) => {
+          const i = state.inbox.find((x) => x.path === a.path);
+          if (i) return { id: i.id, title: i.title, status: "proposed", repos: [], supersedes: [], body: i.body, path: i.path, raw: i.body };
+          return clone(find(a.path));
+        },
         list_locks_for_repo: (a) => state.locks.filter((l) => l.repos.includes(a.repoName)).map(summ),
         update_lock_status: (a) => { const l = find(a.path); l.status = a.status; return clone(l); },
         update_lock_supersedes: (a) => { const l = find(a.path); l.supersedes = a.supersedes || []; return clone(l); },
@@ -71,14 +81,34 @@ export async function installTauriMock(page: Page, opts: MockOptions = {}) {
         search_notes: (a) => state.notes.filter((n) => `${n.title} ${n.body}`.toLowerCase().includes(String(a.query || "").toLowerCase())).map((n) => ({ id: n.id, title: n.title, path: n.path, snippet: n.body.slice(0, 100) })),
         read_note: (a) => clone(state.notes.find((n) => n.path === a.path)),
         list_repos: () => state.repos.map((r) => ({ name: r, path: `repos/${r}` })),
-        list_repo_files: () => [],
-        read_repo_overlay: () => ({ id: "x", title: "x", body: "", path: "" }),
+        list_repo_files: (a) => (state.repoFiles[a.repoName] ?? []).map(({ id, title, path }) => ({ id, title, path })),
+        read_repo_overlay: (a) => {
+          const f = Object.values(state.repoFiles).flat().find((x) => x.path === a.path);
+          if (!f) throw `not found: ${a.path}`;
+          return clone(f);
+        },
         get_graph: () => clone(state.graph),
         rebuild_graph: () => clone(state.graph),
-        list_inbox: () => [],
-        list_replay_sessions: () => [],
-        get_replay_timeline: () => [],
-        mindwalk_status: () => ({ installed: false, binary: null, install_hint: "Install mindwalk to enable code-footprint replay." }),
+        list_inbox: () => state.inbox.map(({ body: _b, ...rest }) => rest),
+        scan_grill_adapter: () => { addInboxStub("grill"); return 1; },
+        scan_agents_md_adapter: () => { addInboxStub("agents-md"); return 1; },
+        scan_transcripts_adapter: () => 0,
+        scan_inbox_import_adapter: () => 0,
+        promote_inbox_item: (a) => {
+          const i = state.inbox.find((x) => x.path === a.inboxPath);
+          if (!i) throw `not found: ${a.inboxPath}`;
+          if (state.locks.some((l) => l.id === i.id)) {
+            if (!a.overwriteProposed) throw `overwrite_proposed: lock ${i.id} already exists as proposed`;
+            state.locks = state.locks.filter((l) => l.id !== i.id);
+          }
+          state.locks.push({ id: i.id, title: i.title, status: a.status, repos: [], supersedes: [], body: i.body, path: `locks/${i.id}.md`, raw: i.body });
+          state.inbox = state.inbox.filter((x) => x.path !== a.inboxPath);
+          return null;
+        },
+        dismiss_inbox_item: (a) => { state.inbox = state.inbox.filter((x) => x.path !== a.inboxPath); return null; },
+        list_replay_sessions: () => clone(state.sessions),
+        get_replay_timeline: (a) => clone(state.timelines[a.path] ?? []),
+        mindwalk_status: () => ({ installed: o.mindwalk, binary: o.mindwalk ? "/usr/local/bin/mindwalk" : null, install_hint: "Install mindwalk to enable code-footprint replay." }),
         mindwalk_embed_status: () => ({ running: false }),
       };
 
@@ -104,6 +134,6 @@ export async function installTauriMock(page: Page, opts: MockOptions = {}) {
         editOnDisk: (path: string) => { find(path).raw += "\nExternal line.\n"; },
       };
     },
-    { F: fixture, o: { dialogResult: opts.dialogResult ?? null, envOverride: opts.envOverride ?? null } },
+    { F: fixture, o: { dialogResult: opts.dialogResult ?? null, envOverride: opts.envOverride ?? null, mindwalk: opts.mindwalk ?? false } },
   );
 }

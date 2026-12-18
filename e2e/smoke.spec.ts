@@ -166,3 +166,98 @@ test("Graph draws a canvas that fits its panel (not the whole window)", async ({
   expect(box.x + box.width, "canvas ends inside the window").toBeLessThanOrEqual(viewport.width + 1);
   expect(box.y + box.height, "canvas ends inside the window").toBeLessThanOrEqual(viewport.height + 1);
 });
+
+// ---- Replay, Repos, Adapters ----
+
+test("Replay lists sessions, steps through a timeline and shows lock ids and the code footprint", async ({ page }) => {
+  await start(page);
+  await nav(page, "Replay").click();
+  await expect(page.getByText("Select a session to replay decision moments.")).toBeVisible();
+  await expect(page.getByText("Optional: install")).toBeVisible(); // mindwalk is optional
+  await expect(page.getByRole("button", { name: "mindwalk map" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: /Grill: pagination review/ }).click();
+  await expect(page.getByRole("heading", { name: "Opening question" })).toBeVisible();
+  await expect(page.getByText("1 / 2")).toBeVisible();
+  await expect(page.locator(".replay-lock-ids code", { hasText: "cursor-pagination-v1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Prev/ })).toBeDisabled();
+
+  await page.getByRole("button", { name: /Next/ }).click();
+  await expect(page.getByRole("heading", { name: "Decision reached" })).toBeVisible();
+  await expect(page.getByText("2 / 2")).toBeVisible();
+  await expect(page.getByText("No lock IDs mentioned at this step.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
+  // footprint: this step edited list.ts and read page.ts; the session so far touched list.ts as edited (edit beats read)
+  await expect(page.locator(".replay-touch-list").first()).toContainText("src/api/page.ts");
+  await expect(page.locator(".replay-cumulative li.touch-edited")).toContainText("src/api/list.ts");
+
+  await page.getByLabel("Replay step").fill("0");
+  await expect(page.getByText("1 / 2")).toBeVisible();
+});
+
+test("Replay: an empty session says so, and mindwalk buttons appear only when it is installed", async ({ page }) => {
+  await start(page, { mindwalk: true });
+  await nav(page, "Replay").click();
+  await expect(page.getByText("Optional: install")).toHaveCount(0);
+  await page.getByRole("button", { name: /Grill: pagination review/ }).click();
+  await expect(page.getByRole("button", { name: "mindwalk map" })).toBeVisible();
+  await page.getByRole("button", { name: /Transcript: retry design/ }).click();
+  await expect(page.getByText("No replay steps in this session.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show locks on Graph" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "mindwalk map" })).toHaveCount(0); // no repo_path for this one
+});
+
+test("Repos lists repos, their overlay notes and the locks that apply to them", async ({ page }) => {
+  await start(page);
+  await nav(page, "Repos").click();
+  await expect(page.getByText("Select a repo")).toBeVisible();
+
+  await page.getByRole("button", { name: /acme-api/ }).click();
+  await expect(page.getByRole("heading", { name: "Overlay notes" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "acme-api overlay" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Retry failed jobs with backoff/ })).toBeVisible();
+  await expect(page.getByText("Never let an MCP release become latest")).toHaveCount(0); // belongs to memspine only
+
+  await page.getByRole("button", { name: /Retry failed jobs with backoff/ }).click();
+  await expect(page.getByText("Decision lock", { exact: true })).toBeVisible();
+  await expect(page.getByText("Exponential backoff, max five tries.")).toBeVisible();
+
+  await page.getByRole("button", { name: /acme-api overlay/ }).click();
+  await expect(page.getByText("Overlay note", { exact: true })).toBeVisible();
+  await expect(page.getByText("Notes that only apply to acme-api.")).toBeVisible();
+
+  await page.getByRole("button", { name: /^memspine/ }).click();
+  await expect(page.getByRole("button", { name: /Never let an MCP release become latest/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Retry failed jobs with backoff/ })).toBeVisible(); // tagged with both repos
+});
+
+test("Adapters: scan adds to the inbox, promote makes a lock, dismiss removes it", async ({ page }) => {
+  page.on("dialog", (d) => void d.accept());
+  await start(page);
+  await nav(page, "Adapters").click();
+  await expect(page.getByRole("heading", { name: "Inbox (2)" })).toBeVisible();
+  await expect(page.getByText("Select an inbox item to preview")).toBeVisible();
+
+  await page.getByRole("button", { name: "Scan AGENTS.md" }).click();
+  await expect(page.getByText("1 new AGENTS.md stub(s) in inbox.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inbox (3)" })).toBeVisible();
+  await page.getByRole("button", { name: "Scan transcripts" }).click();
+  await expect(page.getByText("0 new transcripts stub(s) in inbox.")).toBeVisible();
+
+  // promote as locked
+  await page.getByRole("button", { name: /Cache TTL is 60 seconds/ }).click();
+  await expect(page.getByText("Cache entries live 60 seconds.")).toBeVisible();
+  await page.getByLabel(/Promote as/).selectOption("locked");
+  await page.getByRole("button", { name: "Promote to locks" }).click();
+  await expect(page.getByText("Promoted grill-cache-ttl → locks/ (locked).")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inbox (2)" })).toBeVisible();
+  await nav(page, "Locks").click();
+  await expect(page.getByText("Cache TTL is 60 seconds").first()).toBeVisible();
+
+  // dismiss
+  await nav(page, "Adapters").click();
+  await page.getByRole("button", { name: /Run lint before commit/ }).click();
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await expect(page.getByText("Dismissed agents-lint-rule.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Run lint before commit/ })).toHaveCount(0);
+});
