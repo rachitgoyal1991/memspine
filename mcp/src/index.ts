@@ -176,7 +176,7 @@ const READ_ONLY = {
 const server = new McpServer(
   {
     name: "memspine",
-    version: "0.1.4",
+    version: "0.1.5",
   },
   {
     instructions: [

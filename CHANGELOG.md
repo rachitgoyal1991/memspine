@@ -30,6 +30,13 @@ App release: create and edit locks without leaving the app. Installers for macOS
 - The graph canvas is sized to its panel instead of the window, so it is no longer off-centre or clipped
 - The sidebar and page favicon use the new logo
 
+## memspine-mcp 0.1.5 (2026-12-22)
+
+MCP server only. Install with `npx -y memspine-mcp`, or use the `memspine.mcpb` bundle on the [mcp-v0.1.5 release](https://github.com/rachitgoyal1991/memspine/releases/tag/mcp-v0.1.5).
+
+### Added
+- Server publishes concise `instructions` on initialize so MCP clients know to consult `query_locks` before inventing policy, treat only `locked` as binding, check `lineage.is_current` on `get_lock`, treat inbox/notes as context only, and continue gracefully if unavailable.
+
 ## memspine-mcp 0.1.4 (2026-12-18)
 
 MCP server only. Install with `npx -y memspine-mcp`, or use the `memspine.mcpb` bundle on the [mcp-v0.1.4 release](https://github.com/rachitgoyal1991/memspine/releases/tag/mcp-v0.1.4).
