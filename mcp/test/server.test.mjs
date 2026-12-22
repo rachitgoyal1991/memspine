@@ -77,6 +77,14 @@ test("lists six read-only tools", async () => {
   assert.ok(tools.every((t) => t.annotations?.readOnlyHint === true));
 });
 
+test("publishes server instructions on initialize", () => {
+  const instructions = client.getInstructions();
+  assert.ok(instructions && instructions.length > 0, "expected server instructions");
+  assert.match(instructions, /query_locks/);
+  assert.match(instructions, /lineage\.is_current/);
+  assert.match(instructions, /read-only/i);
+});
+
 test("query_locks orders locked, then proposed, then superseded", async () => {
   const { data } = await call("query_locks", { query: "pagination" });
   assert.equal(data.total, 5);
