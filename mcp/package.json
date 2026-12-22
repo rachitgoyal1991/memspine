@@ -1,6 +1,6 @@
 {
   "name": "memspine-mcp",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Local MCP server for memspine: let coding agents check settled decision locks (query_locks, get_lock, query_inbox, query_notes) before inventing policy.",
   "mcpName": "io.github.rachitgoyal1991/memspine",
   "type": "module",
