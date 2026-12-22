@@ -173,10 +173,22 @@ const READ_ONLY = {
   openWorldHint: false,
 };
 
-const server = new McpServer({
-  name: "memspine",
-  version: "0.1.4",
-});
+const server = new McpServer(
+  {
+    name: "memspine",
+    version: "0.1.4",
+  },
+  {
+    instructions: [
+      "memspine is a read-only local vault of durable decision locks, unreviewed inbox candidates, and supporting notes.",
+      "Before proposing or inventing product, API, auth, or process policy, call query_locks (prefer status \"locked\" and filter by repo when known).",
+      "Only status \"locked\" is binding; \"proposed\" is a draft and \"superseded\" has been replaced.",
+      "When reading a lock with get_lock, check lineage.is_current; if false, follow lineage.current to the binding decision.",
+      "Inbox items (query_inbox / get_inbox_item) and notes (query_notes / get_note) provide context only and are never binding authority.",
+      "If this server is unavailable or returns no matches, continue the task without treating it as an error.",
+    ].join(" "),
+  },
+);
 
 server.tool(
   "query_locks",
