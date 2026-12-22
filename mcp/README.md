@@ -65,7 +65,7 @@ _Tested: the server was started over stdio with a minimal `PATH`, the way Claude
 
 ## Install as an MCP bundle (.mcpb)
 
-Download `memspine.mcpb` from the [mcp-v0.1.4 release](https://github.com/rachitgoyal1991/memspine/releases/tag/mcp-v0.1.4) and open it with Claude Desktop (Settings → Extensions), or any client that supports MCP bundles. It asks for your vault folder (default `~/MemspineVault`) and needs no build step.
+Download `memspine.mcpb` from the [mcp-v0.1.5 release](https://github.com/rachitgoyal1991/memspine/releases/tag/mcp-v0.1.5) and open it with Claude Desktop (Settings → Extensions), or any client that supports MCP bundles. It asks for your vault folder (default `~/MemspineVault`) and needs no build step.
 
 To build the bundle yourself: `./mcp/build-mcpb.sh` (output: `mcp/mcpb-out/memspine.mcpb`).
 
