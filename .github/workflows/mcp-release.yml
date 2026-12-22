@@ -1,0 +1,127 @@
+name: MCP release
+
+# Builds, tests, and packages memspine-mcp on mcp-v* tags.
+# Attaches memspine.mcpb to the GitHub Release, and publishes to npm when
+# NPM_TOKEN is configured. Official MCP Registry publishing still runs via
+# `mcp-publisher publish` once the final bundle SHA-256 is recorded in server.json.
+on:
+  push:
+    tags:
+      - "mcp-v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "MCP release tag (e.g. mcp-v0.1.5)"
+        required: true
+      dry_run:
+        description: "Build and test only; skip release upload and npm publish"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mcp/package-lock.json
+
+      - name: Resolve tag and check version consistency
+        id: meta
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          DRY_RUN_INPUT: ${{ github.event.inputs.dry_run }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+            DRY="$DRY_RUN_INPUT"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            DRY="false"
+          fi
+          VERSION="${TAG#mcp-v}"
+          PKG_VER=$(jq -r .version mcp/package.json)
+          MAN_VER=$(jq -r .version mcp/manifest.json)
+          SRV_VER=$(jq -r .version mcp/server.json)
+          NPM_VER=$(jq -r '.packages[] | select(.registryType=="npm") | .version' mcp/server.json)
+          MCPB_URL=$(jq -r '.packages[] | select(.registryType=="mcpb") | .identifier' mcp/server.json)
+
+          echo "tag=$TAG version=$VERSION dry_run=$DRY"
+          mismatch=0
+          for pair in "package.json:$PKG_VER" "manifest.json:$MAN_VER" "server.json:$SRV_VER" "server.json(npm):$NPM_VER"; do
+            name="${pair%%:*}"
+            val="${pair#*:}"
+            if [ "$val" != "$VERSION" ]; then
+              echo "::error::$name version ($val) does not match tag $TAG ($VERSION)"
+              mismatch=1
+            fi
+          done
+          expected_url="https://github.com/${{ github.repository }}/releases/download/${TAG}/memspine.mcpb"
+          if [ "$MCPB_URL" != "$expected_url" ]; then
+            echo "::error::server.json mcpb identifier ($MCPB_URL) does not match $expected_url"
+            mismatch=1
+          fi
+          [ "$mismatch" -eq 0 ]
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$DRY" >> "$GITHUB_OUTPUT"
+
+      - name: Test MCP server
+        working-directory: mcp
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
+      - name: Build memspine.mcpb bundle
+        id: bundle
+        run: |
+          ./mcp/build-mcpb.sh
+          SHA=$(sha256sum mcp/mcpb-out/memspine.mcpb | awk '{print $1}')
+          RECORDED=$(jq -r '.packages[] | select(.registryType=="mcpb") | .fileSha256' mcp/server.json)
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Built memspine.mcpb sha256=$SHA"
+          if [ "$SHA" != "$RECORDED" ]; then
+            echo "::warning::Built bundle sha256 ($SHA) differs from mcp/server.json ($RECORDED). Update mcp/server.json before running mcp-publisher publish."
+          fi
+
+      - name: Upload memspine.mcpb to GitHub Release
+        if: steps.meta.outputs.dry_run != 'true'
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" mcp/mcpb-out/memspine.mcpb --clobber
+          else
+            gh release create "$TAG" mcp/mcpb-out/memspine.mcpb \
+              --title "memspine-mcp $VERSION" \
+              --generate-notes
+          fi
+
+      - name: Publish to npm
+        if: steps.meta.outputs.dry_run != 'true'
+        working-directory: mcp
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::notice::NPM_TOKEN secret is not set; skipping npm publish."
+            exit 0
+          fi
+          NPMRC="$(mktemp)"
+          trap 'rm -f "$NPMRC"' EXIT
+          chmod 600 "$NPMRC"
+          printf '%s\n' "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > "$NPMRC"
+          NPM_CONFIG_USERCONFIG="$NPMRC" npm publish --access public
