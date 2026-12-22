@@ -67,7 +67,7 @@ claude mcp add memspine -- npx -y memspine-mcp
 }
 ```
 
-**Claude Desktop and other bundle-aware clients:** use the `memspine.mcpb` bundle on the [release page](https://github.com/rachitgoyal1991/memspine/releases/tag/mcp-v0.1.2). To build the server from source instead, see [mcp/README.md](mcp/README.md).
+**Claude Desktop and other bundle-aware clients:** use the `memspine.mcpb` bundle on the [release page](https://github.com/rachitgoyal1991/memspine/releases/tag/mcp-v0.1.4). To build the server from source instead, see [mcp/README.md](mcp/README.md).
 
 The vault path defaults to `~/MemspineVault`; override it with `MEMSPINE_VAULT`.
 

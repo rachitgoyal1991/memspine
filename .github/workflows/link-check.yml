@@ -19,7 +19,7 @@ jobs:
   links:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Wait briefly for Pages and release assets to settle
         if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
         run: sleep 60
