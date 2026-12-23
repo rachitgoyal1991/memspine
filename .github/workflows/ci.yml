@@ -36,6 +36,8 @@ jobs:
       - run: npm ci
       - name: Tauri npm and crate versions match
         run: node scripts/check-tauri-versions.mjs
+      - name: App version and download links match
+        run: node scripts/app-version.mjs --check
       - run: npm run build
       - run: npm test
       - run: cargo test --manifest-path src-tauri/Cargo.toml --lib
