@@ -261,3 +261,73 @@ test("Adapters: scan adds to the inbox, promote makes a lock, dismiss removes it
   await expect(page.getByText("Dismissed agents-lint-rule.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Run lint before commit/ })).toHaveCount(0);
 });
+
+// ---- Notes and Graph controls ----
+
+test("Notes opens a note, filters with search, and says when nothing matches", async ({ page }) => {
+  await start(page);
+  await nav(page, "Notes").click();
+  await expect(page.getByText("Select a note")).toBeVisible();
+
+  await page.getByRole("button", { name: /Welcome note/ }).click();
+  await expect(page.getByRole("heading", { name: "Welcome note" })).toBeVisible();
+  await expect(page.locator("article.reader pre.body")).toContainText("Free notes live here.");
+
+  const search = page.getByPlaceholder("Search notes (title, body)…");
+  await search.fill("zzz-no-such-note");
+  await expect(page.getByText("No notes match.")).toBeVisible();
+  await search.fill("");
+  await expect(page.getByRole("button", { name: /Welcome note/ })).toBeVisible();
+});
+
+test("Graph Display menu toggles 2D/3D and persists memspine.graph.mode", async ({ page }) => {
+  await start(page);
+  await nav(page, "Graph").click();
+  await page.getByRole("button", { name: "Display" }).click();
+  const modeGroup = page.getByRole("group", { name: "Graph mode" });
+  const followTheme = page.getByRole("button", { name: "Follow theme" });
+
+  await expect(modeGroup.getByRole("button", { name: "2D" })).toHaveClass(/active/);
+  await expect(followTheme).toBeEnabled();
+
+  await modeGroup.getByRole("button", { name: "3D" }).click();
+  await expect(modeGroup.getByRole("button", { name: "3D" })).toHaveClass(/active/);
+  await expect(followTheme).toBeDisabled();
+  await expect(page.getByText("3D always uses CBM dark void")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("memspine.graph.mode"))).toBe("3d");
+
+  // persistence across reload
+  await page.reload();
+  await expect(page.getByText("List endpoints use cursor pagination").first()).toBeVisible();
+  await nav(page, "Graph").click();
+  await page.getByRole("button", { name: "Display" }).click();
+  await expect(page.getByRole("group", { name: "Graph mode" }).getByRole("button", { name: "3D" })).toHaveClass(/active/);
+
+  await page.getByRole("group", { name: "Graph mode" }).getByRole("button", { name: "2D" }).click();
+  expect(await page.evaluate(() => localStorage.getItem("memspine.graph.mode"))).toBe("2d");
+  await expect(page.getByRole("button", { name: "Follow theme" })).toBeEnabled();
+});
+
+test("Graph Filters show Kind, Status, Repo, and Edge kind and support All/None", async ({ page }) => {
+  await start(page);
+  await nav(page, "Graph").click();
+  const filters = page.locator("aside.graph-filters");
+  for (const title of ["Kind", "Status", "Repo", "Edge kind"]) {
+    await expect(filters.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  }
+
+  const statusSection = filters.locator("section.graph-filter-section", { has: page.getByRole("heading", { name: "Status" }) });
+  const lockedBox = statusSection.getByLabel(/locked/);
+  await expect(lockedBox).toBeChecked();
+  await statusSection.getByRole("button", { name: "None" }).click();
+  await expect(lockedBox).not.toBeChecked();
+  await statusSection.getByRole("button", { name: "All" }).click();
+  await expect(lockedBox).toBeChecked();
+
+  const repoSection = filters.locator("section.graph-filter-section", { has: page.getByRole("heading", { name: "Repo" }) });
+  const acmeBox = repoSection.getByLabel(/acme-api/);
+  await expect(acmeBox).toBeChecked();
+  await acmeBox.uncheck();
+  await expect(acmeBox).not.toBeChecked();
+});
+
