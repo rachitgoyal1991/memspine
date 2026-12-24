@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { GraphPane, type MindwalkEmbedRequest } from "./graph/GraphPane";
 import { AdaptersPane } from "./panes/AdaptersPane";
 import { NotesPane } from "./panes/NotesPane";
@@ -40,6 +40,7 @@ function App() {
   const { pref, setPref } = useAppearance();
   const [vaultRoot, setVaultRoot] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [problems, setProblems] = useState<string[]>([]);
   const [pane, setPane] = useState<Pane>("locks");
   const [locks, setLocks] = useState<LockSummary[]>([]);
   const [selected, setSelected] = useState<LockDetail | null>(null);
@@ -47,7 +48,7 @@ function App() {
   const [supersedesDraft, setSupersedesDraft] = useState<string[]>([]);
   const [locksQuery, setLocksQuery] = useState("");
   const [notesQuery, setNotesQuery] = useState("");
-  const [native, setNative] = useState(true);
+  const [native, setNative] = useState(isTauri);
   const [creating, setCreating] = useState(false);
   const [editingBody, setEditingBody] = useState(false);
   const [bodyDraft, setBodyDraft] = useState("");
@@ -59,16 +60,23 @@ function App() {
 
   const refresh = useCallback(async () => {
     setError(null);
-    try {
-      const root = await invoke<string>("ensure_vault");
-      setVaultRoot(root);
-      const list = await invoke<LockSummary[]>("list_locks");
-      setLocks(list);
-      setNative(true);
-    } catch {
+    // Only a plain browser is the preview. In the app, a failure is a real error to show.
+    if (!isTauri()) {
       setNative(false);
       setVaultRoot("~/MemspineVault (open with `npm run tauri dev`)");
       setLocks([]);
+      return;
+    }
+    setNative(true);
+    try {
+      setVaultRoot(await invoke<string>("get_vault_root"));
+      await invoke<string>("ensure_vault");
+      setLocks(await invoke<LockSummary[]>("list_locks"));
+      setProblems(await invoke<string[]>("vault_problems"));
+    } catch (e) {
+      setLocks([]);
+      setProblems([]);
+      setError(`Could not load the vault: ${String(e)}`);
     }
   }, []);
 
@@ -257,7 +265,19 @@ function App() {
           {!native && <span className="badge">web preview</span>}
         </header>
 
-        {error && <div className="banner">{error}</div>}
+        {error && <div className="banner" role="alert">{error}</div>}
+        {problems.length > 0 && (
+          <details className="vault-problems">
+            <summary>
+              {problems.length} vault file{problems.length === 1 ? " needs" : "s need"} attention
+            </summary>
+            <ul>
+              {problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </details>
+        )}
 
         {pane === "locks" && native && <Welcome vaultRoot={vaultRoot} />}
 

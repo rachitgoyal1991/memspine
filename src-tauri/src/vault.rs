@@ -389,14 +389,55 @@ fn seed_bundled_locks(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn parse_frontmatter_field<'a>(front: &'a str, key: &str) -> Option<&'a str> {
-    for line in front.lines() {
-        let line = line.trim();
-        if let Some(rest) = line.strip_prefix(&format!("{key}:")) {
-            return Some(rest.trim().trim_matches('"'));
+/// Line range of a top-level frontmatter key: its own line plus continuation lines
+/// (indented text, or `- item` list entries, which YAML also allows unindented).
+fn field_extent(lines: &[&str], key: &str) -> Option<(usize, usize)> {
+    let start = lines
+        .iter()
+        .position(|l| l.strip_prefix(key).is_some_and(|r| r.starts_with(':')))?;
+    let more = lines[start + 1..]
+        .iter()
+        .take_while(|l| l.starts_with([' ', '\t', ']']) || l.starts_with("- ") || **l == "-")
+        .count();
+    Some((start, start + 1 + more))
+}
+
+/// Drop a trailing ` # comment`, then surrounding quotes. A `#` inside quotes is kept.
+fn yaml_scalar(raw: &str) -> &str {
+    let v = raw.trim();
+    for q in ['"', '\''] {
+        if v.starts_with(q) {
+            if let Some(end) = v.rfind(q).filter(|e| *e > 0) {
+                let rest = v[end + 1..].trim_start();
+                if rest.is_empty() || rest.starts_with('#') {
+                    return &v[1..end];
+                }
+            }
         }
     }
-    None
+    strip_comment(v).trim_matches('"')
+}
+
+fn strip_comment(v: &str) -> &str {
+    if v.starts_with('#') {
+        return "";
+    }
+    let cut = v.find(" #").into_iter().chain(v.find("\t#")).min();
+    v[..cut.unwrap_or(v.len())].trim()
+}
+
+/// A scalar frontmatter value; `None` when the key is missing or empty.
+fn parse_frontmatter_field<'a>(front: &'a str, key: &str) -> Option<&'a str> {
+    let lines: Vec<&str> = front.lines().collect();
+    let (start, _) = field_extent(&lines, key)?;
+    Some(yaml_scalar(&lines[start][key.len() + 1..])).filter(|v| !v.is_empty())
+}
+
+/// Lowercased `status:`, so a hand-typed `Locked` is still a locked decision.
+fn parse_status(front: &str) -> String {
+    parse_frontmatter_field(front, "status")
+        .unwrap_or("proposed")
+        .to_lowercase()
 }
 
 fn parse_repos(front: &str) -> Vec<String> {
@@ -407,35 +448,207 @@ fn parse_supersedes(front: &str) -> Vec<String> {
     parse_id_list(front, "supersedes")
 }
 
+/// Reads `[a, "b"]` (also wrapped over lines), `- a` lists as Obsidian writes them, and a bare
+/// single value. Obsidian links (`"[[a]]"`, `"[[a|label]]"`) become the id.
 fn parse_id_list(front: &str, key: &str) -> Vec<String> {
-    if let Some(raw) = parse_frontmatter_field(front, key) {
-        let inner = raw.trim().trim_start_matches('[').trim_end_matches(']');
-        if inner.is_empty() {
-            return vec![];
+    let lines: Vec<&str> = front.lines().collect();
+    let Some((start, end)) = field_extent(&lines, key) else {
+        return vec![];
+    };
+    let head = strip_comment(lines[start][key.len() + 1..].trim());
+    let more = &lines[start + 1..end];
+    let flow: String;
+    let items: Vec<&str> = if head.is_empty() && !more.iter().any(|l| l.trim().starts_with('[')) {
+        more.iter().filter_map(|l| l.trim().strip_prefix('-')).collect()
+    } else {
+        flow = std::iter::once(head)
+            .chain(more.iter().map(|l| strip_comment(l.trim())))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let f = flow.trim();
+        let inner = f
+            .strip_prefix('[')
+            .and_then(|x| x.strip_suffix(']'))
+            .unwrap_or(f);
+        inner.split(',').collect()
+    };
+    items
+        .into_iter()
+        .map(|i| {
+            let v = yaml_scalar(i);
+            let v = v
+                .strip_prefix("[[")
+                .and_then(|x| x.strip_suffix("]]"))
+                .map_or(v, |x| x.split('|').next().unwrap_or(x));
+            v.trim().to_string()
+        })
+        .filter(|v| !v.is_empty())
+        .collect()
+}
+
+/// Split into frontmatter and body, both with `\n` line endings. Accepts a BOM, CRLF files,
+/// and a closing `---` on the last line. `None` when there is no complete frontmatter block.
+fn split_frontmatter(raw: &str) -> Option<(String, String)> {
+    let text = raw.trim_start_matches('\u{feff}').replace("\r\n", "\n");
+    let mut pos = 0;
+    let mut front_start = None;
+    for line in text.split_inclusive('\n') {
+        let fence = line.trim_end() == "---";
+        match front_start {
+            None if !fence => return None,
+            None => front_start = Some(pos + line.len()),
+            Some(start) if fence => {
+                let front = text[start..pos].trim_end_matches('\n').to_string();
+                return Some((front, text[pos + line.len()..].to_string()));
+            }
+            Some(_) => {}
         }
-        return inner
-            .split(',')
-            .map(|s| s.trim().trim_matches('"').to_string())
-            .filter(|s| !s.is_empty())
-            .collect();
+        pos += line.len();
     }
-    vec![]
+    None
 }
 
 fn split_markdown(raw: &str) -> (String, String) {
-    if let Some(rest) = raw.strip_prefix("---\n") {
-        if let Some(end) = rest.find("\n---\n") {
-            let front = rest[..end].to_string();
-            let body = rest[end + 5..].to_string();
-            return (front, body);
-        }
-    }
-    (String::new(), raw.to_string())
+    split_frontmatter(raw).unwrap_or_else(|| {
+        let text = raw.trim_start_matches('\u{feff}').replace("\r\n", "\n");
+        (String::new(), text)
+    })
 }
 
-fn lock_from_file(path: &Path) -> Result<(DecisionLockSummary, String, String), String> {
-    let raw = fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let (front, body) = split_markdown(&raw);
+/// A file that opens a `---` block and never closes it.
+fn has_unclosed_frontmatter(raw: &str) -> bool {
+    let first = raw.trim_start_matches('\u{feff}').lines().next();
+    first.is_some_and(|l| l.trim_end() == "---") && split_frontmatter(raw).is_none()
+}
+
+/// Like `split_markdown`, for code that writes the file back. Refuses a file whose frontmatter
+/// is never closed: adding a second block on top would hide the original one.
+fn split_for_edit(raw: &str) -> Result<(String, String), String> {
+    if has_unclosed_frontmatter(raw) {
+        return Err("the frontmatter has no closing --- line; fix the file, then try again".into());
+    }
+    Ok(split_markdown(raw))
+}
+
+/// Put frontmatter and body back together, keeping the original file's line endings.
+fn join_markdown(original: &str, front: &str, body: &str) -> String {
+    with_line_endings_of(original, format!("---\n{front}\n---\n{body}"))
+}
+
+fn with_line_endings_of(original: &str, text: String) -> String {
+    if original.contains("\r\n") {
+        text.replace('\n', "\r\n")
+    } else {
+        text
+    }
+}
+
+/// Write through a temp file and rename, so a crash cannot leave a half-written file.
+fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
+    let tmp = path.with_extension("md.tmp");
+    fs::write(&tmp, content).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, path).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        e.to_string()
+    })
+}
+
+/// Resolve a path the UI sent and require a markdown file inside one of the vault's `subdirs`.
+/// Links and `..` are resolved first, so neither can lead outside.
+pub fn checked_vault_path(root: &Path, path: &str, subdirs: &[&str]) -> Result<PathBuf, String> {
+    let canon = fs::canonicalize(path).map_err(|e| format!("cannot open {path}: {e}"))?;
+    let inside = subdirs
+        .iter()
+        .filter_map(|d| fs::canonicalize(root.join(d)).ok())
+        .any(|d| canon.starts_with(d));
+    if !inside || canon.extension().and_then(|e| e.to_str()) != Some("md") {
+        return Err(format!(
+            "path must be a markdown file under the vault's {}/ folder",
+            subdirs.join("/, ")
+        ));
+    }
+    Ok(canon)
+}
+
+/// Whether an id from a file can be used as a file name: one path segment, valid on every OS.
+fn is_safe_file_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 200
+        && !id.starts_with('.')
+        && !id.chars().any(|c| c.is_control() || r#"/\:*?"<>|"#.contains(c))
+}
+
+/// Every readable `.md` file in a folder, plus one message per file that could not be read,
+/// so one bad file never hides the rest.
+fn read_md_dir(dir: &Path) -> Result<(Vec<(PathBuf, String)>, Vec<String>), String> {
+    let mut files = vec![];
+    let mut problems = vec![];
+    if !dir.exists() {
+        return Ok((files, problems));
+    }
+    for entry in fs::read_dir(dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))? {
+        let path = match entry {
+            Ok(e) => e.path(),
+            Err(e) => {
+                problems.push(format!("{}: {e}", dir.display()));
+                continue;
+            }
+        };
+        if path.extension().and_then(|e| e.to_str()) != Some("md") || path.is_dir() {
+            continue;
+        }
+        match fs::read_to_string(&path) {
+            Ok(raw) => files.push((path, raw)),
+            Err(e) => problems.push(format!("{}: {}", file_label(&path), read_error(&e))),
+        }
+    }
+    Ok((files, problems))
+}
+
+/// `locks/a.md` for a file in the vault: enough to find it without the whole path.
+fn file_label(path: &Path) -> String {
+    let name = |p: Option<&std::ffi::OsStr>| p.unwrap_or_default().to_string_lossy().to_string();
+    format!("{}/{}", name(path.parent().and_then(|p| p.file_name())), name(path.file_name()))
+}
+
+fn read_error(e: &std::io::Error) -> String {
+    if e.kind() == std::io::ErrorKind::InvalidData {
+        "not UTF-8 text; re-save it as UTF-8".into()
+    } else {
+        e.to_string()
+    }
+}
+
+/// Files the app has to skip or cannot fully understand, for the UI to show.
+pub fn vault_problems(root: &Path) -> Vec<String> {
+    let mut out = vec![];
+    for sub in ["locks", "notes", "inbox"] {
+        match read_md_dir(&root.join(sub)) {
+            Err(e) => out.push(e),
+            Ok((files, problems)) => {
+                out.extend(problems);
+                for (path, raw) in files {
+                    let label = file_label(&path);
+                    if has_unclosed_frontmatter(&raw) {
+                        out.push(format!("{label}: the frontmatter has no closing --- line"));
+                    } else if split_frontmatter(&split_markdown(&raw).1)
+                        .is_some_and(|(front, _)| parse_frontmatter_field(&front, "id").is_some())
+                    {
+                        // Left behind by versions that could not read CRLF files.
+                        out.push(format!(
+                            "{label}: has two frontmatter blocks, and only the first is used; merge them by hand"
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+fn lock_from_raw(path: &Path, raw: &str) -> DecisionLockSummary {
+    let (front, _) = split_markdown(raw);
     let id = parse_frontmatter_field(&front, "id")
         .map(|s| s.to_string())
         .unwrap_or_else(|| {
@@ -447,38 +660,20 @@ fn lock_from_file(path: &Path) -> Result<(DecisionLockSummary, String, String), 
     let title = parse_frontmatter_field(&front, "title")
         .map(|s| s.to_string())
         .unwrap_or_else(|| id.clone());
-    let status = parse_frontmatter_field(&front, "status")
-        .unwrap_or("proposed")
-        .to_string();
-    Ok((
-        DecisionLockSummary {
-            id,
-            title,
-            status,
-            repos: parse_repos(&front),
-            path: path.display().to_string(),
-            snippet: None,
-        },
-        front,
-        body,
-    ))
+    let status = parse_status(&front);
+    DecisionLockSummary {
+        id,
+        title,
+        status,
+        repos: parse_repos(&front),
+        path: path.display().to_string(),
+        snippet: None,
+    }
 }
 
 pub fn list_locks(root: &Path) -> Result<Vec<DecisionLockSummary>, String> {
-    let locks_dir = root.join("locks");
-    if !locks_dir.exists() {
-        return Ok(vec![]);
-    }
-    let mut out = vec![];
-    for entry in fs::read_dir(&locks_dir).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("md") {
-            continue;
-        }
-        let (summary, _, _) = lock_from_file(&path)?;
-        out.push(summary);
-    }
+    let (files, _) = read_md_dir(&root.join("locks"))?;
+    let mut out: Vec<_> = files.iter().map(|(p, raw)| lock_from_raw(p, raw)).collect();
     out.sort_by(|a, b| a.title.cmp(&b.title));
     Ok(out)
 }
@@ -505,9 +700,7 @@ pub fn read_lock(path: &str) -> Result<DecisionLockDetail, String> {
     let title = parse_frontmatter_field(&front, "title")
         .map(|s| s.to_string())
         .unwrap_or_else(|| id.clone());
-    let status = parse_frontmatter_field(&front, "status")
-        .unwrap_or("proposed")
-        .to_string();
+    let status = parse_status(&front);
     Ok(DecisionLockDetail {
         id,
         title,
@@ -520,10 +713,14 @@ pub fn read_lock(path: &str) -> Result<DecisionLockDetail, String> {
     })
 }
 
-pub fn update_lock_supersedes(path: &str, supersedes: Vec<String>) -> Result<DecisionLockDetail, String> {
-    let path_buf = PathBuf::from(path);
+pub fn update_lock_supersedes(
+    root: &Path,
+    path: &str,
+    supersedes: Vec<String>,
+) -> Result<DecisionLockDetail, String> {
+    let path_buf = checked_vault_path(root, path, &["locks"])?;
     let raw = fs::read_to_string(&path_buf).map_err(|e| e.to_string())?;
-    let (front, body) = split_markdown(&raw);
+    let (front, body) = split_for_edit(&raw)?;
     let id = parse_frontmatter_field(&front, "id")
         .map(|s| s.to_string())
         .unwrap_or_else(|| {
@@ -554,24 +751,13 @@ pub fn update_lock_supersedes(path: &str, supersedes: Vec<String>) -> Result<Dec
         )
     };
     let new_front = set_frontmatter_field(&front, "supersedes", &value);
-    let updated = format!("---\n{new_front}\n---\n{body}");
-    fs::write(&path_buf, &updated).map_err(|e| e.to_string())?;
+    write_atomic(&path_buf, &join_markdown(&raw, &new_front, &body))?;
     read_lock(path)
 }
 
 pub fn list_notes(root: &Path) -> Result<Vec<NoteSummary>, String> {
-    let notes_dir = root.join("notes");
-    if !notes_dir.exists() {
-        return Ok(vec![]);
-    }
     let mut out = vec![];
-    for entry in fs::read_dir(&notes_dir).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("md") {
-            continue;
-        }
-        let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    for (path, raw) in read_md_dir(&root.join("notes"))?.0 {
         let (front, body) = split_markdown(&raw);
         let id = parse_frontmatter_field(&front, "id")
             .map(|s| s.to_string())
@@ -619,17 +805,20 @@ pub fn read_note(path: &str) -> Result<NoteDetail, String> {
     })
 }
 
-pub fn update_lock_status(path: &str, status: &str) -> Result<DecisionLockDetail, String> {
+pub fn update_lock_status(
+    root: &Path,
+    path: &str,
+    status: &str,
+) -> Result<DecisionLockDetail, String> {
     match status {
         "proposed" | "locked" | "superseded" => {}
         _ => return Err(format!("invalid status: {status}")),
     }
-    let path_buf = PathBuf::from(path);
+    let path_buf = checked_vault_path(root, path, &["locks"])?;
     let raw = fs::read_to_string(&path_buf).map_err(|e| e.to_string())?;
-    let (front, body) = split_markdown(&raw);
+    let (front, body) = split_for_edit(&raw)?;
     let new_front = set_frontmatter_field(&front, "status", status);
-    let updated = format!("---\n{new_front}\n---\n{body}");
-    fs::write(&path_buf, &updated).map_err(|e| e.to_string())?;
+    write_atomic(&path_buf, &join_markdown(&raw, &new_front, &body))?;
     read_lock(path)
 }
 
@@ -678,6 +867,10 @@ pub fn list_repos(root: &Path) -> Result<Vec<RepoSummary>, String> {
 }
 
 pub fn list_repo_files(root: &Path, repo_name: &str) -> Result<Vec<NoteSummary>, String> {
+    // A tag such as `acme/api` has no overlay folder, and must not be used as a path.
+    if !is_safe_file_id(repo_name) {
+        return Ok(vec![]);
+    }
     let repo_dir = root.join("repos").join(repo_name);
     if !repo_dir.is_dir() {
         return Ok(vec![]);
@@ -734,7 +927,9 @@ pub fn search_locks(root: &Path, query: &str) -> Result<Vec<DecisionLockSummary>
     }
     let mut out = vec![];
     for mut lock in list_locks(root)? {
-        let detail = read_lock(&lock.path)?;
+        let Ok(detail) = read_lock(&lock.path) else {
+            continue;
+        };
         let hay = format!(
             "{} {} {} {} {}",
             detail.id, detail.title, detail.status, detail.body, detail.repos.join(" ")
@@ -757,7 +952,9 @@ pub fn search_notes(root: &Path, query: &str) -> Result<Vec<NoteSummary>, String
     }
     let mut out = vec![];
     for mut note in list_notes(root)? {
-        let detail = read_note(&note.path)?;
+        let Ok(detail) = read_note(&note.path) else {
+            continue;
+        };
         let hay = format!("{} {} {}", detail.id, detail.title, detail.body).to_lowercase();
         if hay.contains(&q) {
             note.snippet = Some(detail.body.chars().take(120).collect::<String>().trim().to_string());
@@ -807,7 +1004,9 @@ pub fn rebuild_graph(root: &Path) -> Result<VaultGraph, String> {
     let mut seen = HashSet::new();
 
     for lock in &locks {
-        let detail = read_lock(&lock.path)?;
+        let Ok(detail) = read_lock(&lock.path) else {
+            continue;
+        };
         let (front, _) = split_markdown(&detail.raw);
         let rel = path_relative_to_vault(root, Path::new(&lock.path));
         nodes.push(GraphNode {
@@ -845,7 +1044,9 @@ pub fn rebuild_graph(root: &Path) -> Result<VaultGraph, String> {
     }
 
     for note in &notes {
-        let detail = read_note(&note.path)?;
+        let Ok(detail) = read_note(&note.path) else {
+            continue;
+        };
         let rel = path_relative_to_vault(root, Path::new(&note.path));
         nodes.push(GraphNode {
             id: note.id.clone(),
@@ -888,18 +1089,8 @@ pub fn load_graph(root: &Path) -> Result<VaultGraph, String> {
 }
 
 pub fn list_inbox(root: &Path) -> Result<Vec<InboxItem>, String> {
-    let dir = root.join("inbox");
-    if !dir.exists() {
-        return Ok(vec![]);
-    }
     let mut out = vec![];
-    for entry in fs::read_dir(&dir).map_err(|e| e.to_string())? {
-        let entry = entry.map_err(|e| e.to_string())?;
-        let path = entry.path();
-        if path.extension().and_then(|e| e.to_str()) != Some("md") {
-            continue;
-        }
-        let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    for (path, raw) in read_md_dir(&root.join("inbox"))?.0 {
         let (front, _) = split_markdown(&raw);
         let id = parse_frontmatter_field(&front, "id")
             .map(|s| s.to_string())
@@ -945,12 +1136,7 @@ pub fn update_lock_body(
     expected_raw: &str,
     body: &str,
 ) -> Result<DecisionLockDetail, String> {
-    let path_buf = PathBuf::from(path);
-    let canon = fs::canonicalize(&path_buf).map_err(|e| e.to_string())?;
-    let locks_dir = fs::canonicalize(root.join("locks")).map_err(|e| e.to_string())?;
-    if !canon.starts_with(&locks_dir) || canon.extension().and_then(|e| e.to_str()) != Some("md") {
-        return Err("path must be a markdown file under the vault's locks/ folder".into());
-    }
+    let canon = checked_vault_path(root, path, &["locks"])?;
 
     let current = fs::read_to_string(&canon).map_err(|e| e.to_string())?;
     if current != expected_raw {
@@ -966,22 +1152,18 @@ pub fn update_lock_body(
         return Err("the body cannot be empty".into());
     }
 
-    let (front, _old_body) = split_markdown(&current);
-    let updated = if front.is_empty() && !current.starts_with("---\n") {
-        format!("{body}\n")
-    } else {
-        let new_front = set_frontmatter_field(&front, "updated", &today_ymd());
-        format!("---\n{new_front}\n---\n\n{body}\n")
+    split_for_edit(&current)?;
+    let updated = match split_frontmatter(&current) {
+        None => with_line_endings_of(&current, format!("{body}\n")),
+        Some((front, _old_body)) => {
+            let new_front = set_frontmatter_field(&front, "updated", &today_ymd());
+            join_markdown(&current, &new_front, &format!("\n{body}\n"))
+        }
     };
 
-    let tmp = canon.with_extension("md.tmp");
-    fs::write(&tmp, &updated).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, &canon).map_err(|e| {
-        let _ = fs::remove_file(&tmp);
-        e.to_string()
-    })?;
+    write_atomic(&canon, &updated)?;
     let _ = rebuild_graph(root);
-    read_lock(&canon.display().to_string())
+    read_lock(path)
 }
 
 fn lock_path_for_id(root: &Path, id: &str) -> PathBuf {
@@ -1144,21 +1326,21 @@ pub fn create_lock(
     read_lock(&dest.display().to_string())
 }
 
+/// Set a top-level key, replacing its whole old value (including a multi-line list).
 fn set_frontmatter_field(front: &str, key: &str, value: &str) -> String {
-    let mut found = false;
-    let mut lines: Vec<String> = front.lines().map(|l| l.to_string()).collect();
-    for line in lines.iter_mut() {
-        let trimmed = line.trim();
-        if trimmed.starts_with(&format!("{key}:")) {
-            *line = format!("{key}: {value}");
-            found = true;
-            break;
+    let mut lines: Vec<&str> = front.lines().collect();
+    let new_line = format!("{key}: {value}");
+    match field_extent(&lines, key) {
+        Some((start, end)) => {
+            lines.splice(start..end, [new_line.as_str()]);
         }
-    }
-    if !found {
-        lines.push(format!("{key}: {value}"));
+        None => lines.push(&new_line),
     }
     lines.join("\n")
+}
+
+fn has_frontmatter_field(front: &str, key: &str) -> bool {
+    field_extent(&front.lines().collect::<Vec<_>>(), key).is_some()
 }
 
 fn archive_inbox_file(root: &Path, inbox_path: &Path, id: &str) -> Result<(), String> {
@@ -1172,6 +1354,15 @@ fn archive_inbox_file(root: &Path, inbox_path: &Path, id: &str) -> Result<(), St
     Ok(())
 }
 
+/// An item waiting directly in `inbox/`, not one that is already archived.
+fn checked_inbox_path(root: &Path, inbox_path: &str) -> Result<PathBuf, String> {
+    let path = checked_vault_path(root, inbox_path, &["inbox"])?;
+    if fs::canonicalize(inbox_archive_dir(root)).is_ok_and(|a| path.starts_with(a)) {
+        return Err("inbox item already archived".into());
+    }
+    Ok(path)
+}
+
 /// Promote an inbox markdown file to `locks/{id}.md`. Default status `proposed`.
 pub fn promote_inbox_item(
     root: &Path,
@@ -1183,22 +1374,15 @@ pub fn promote_inbox_item(
         "proposed" | "locked" => status,
         _ => return Err(format!("invalid promote status: {status}")),
     };
-    let inbox_file = PathBuf::from(inbox_path);
-    if !inbox_file.starts_with(root.join("inbox")) {
-        return Err("inbox path must be under vault inbox/".into());
-    }
-    if inbox_file.starts_with(inbox_archive_dir(root)) {
-        return Err("inbox item already archived".into());
-    }
-    if !inbox_file.exists() {
-        return Err(format!("inbox file not found: {inbox_path}"));
-    }
-
+    let inbox_file = checked_inbox_path(root, inbox_path)?;
     let raw = fs::read_to_string(&inbox_file).map_err(|e| e.to_string())?;
-    let (front, body) = split_markdown(&raw);
+    let (front, body) = split_for_edit(&raw)?;
     let id = parse_frontmatter_field(&front, "id")
         .map(|s| s.to_string())
         .ok_or("inbox item missing id in frontmatter")?;
+    if !is_safe_file_id(&id) {
+        return Err(format!("inbox item id {id:?} cannot be used as a file name"));
+    }
     let _title = parse_frontmatter_field(&front, "title")
         .map(|s| s.to_string())
         .unwrap_or_else(|| id.clone());
@@ -1219,36 +1403,26 @@ pub fn promote_inbox_item(
     }
 
     let mut new_front = set_frontmatter_field(&front, "status", status);
-    if parse_frontmatter_field(&new_front, "supersedes").is_none() {
+    if !has_frontmatter_field(&new_front, "supersedes") {
         new_front = set_frontmatter_field(&new_front, "supersedes", "[]");
     }
-    if parse_frontmatter_field(&new_front, "repos").is_none() {
+    if !has_frontmatter_field(&new_front, "repos") {
         new_front = set_frontmatter_field(&new_front, "repos", "[]");
     }
     new_front = set_frontmatter_field(&new_front, "promoted_at", &chrono_lite_now());
 
-    let lock_raw = format!("---\n{new_front}\n---\n{body}");
-    fs::write(&lock_dest, &lock_raw).map_err(|e| e.to_string())?;
+    write_atomic(&lock_dest, &join_markdown(&raw, &new_front, &body))?;
     archive_inbox_file(root, &inbox_file, &id)?;
     let _ = rebuild_graph(root)?;
     read_lock(&lock_dest.display().to_string())
 }
 
 pub fn dismiss_inbox_item(root: &Path, inbox_path: &str) -> Result<(), String> {
-    let inbox_file = PathBuf::from(inbox_path);
-    if !inbox_file.starts_with(root.join("inbox")) {
-        return Err("inbox path must be under vault inbox/".into());
-    }
-    if inbox_file.starts_with(inbox_archive_dir(root)) {
-        return Err("inbox item already archived".into());
-    }
-    if !inbox_file.exists() {
-        return Err(format!("inbox file not found: {inbox_path}"));
-    }
-
+    let inbox_file = checked_inbox_path(root, inbox_path)?;
     let raw = fs::read_to_string(&inbox_file).map_err(|e| e.to_string())?;
-    let (front, body) = split_markdown(&raw);
+    let (front, body) = split_for_edit(&raw)?;
     let id = parse_frontmatter_field(&front, "id")
+        .filter(|id| is_safe_file_id(id))
         .map(|s| s.to_string())
         .unwrap_or_else(|| {
             inbox_file
@@ -1259,8 +1433,7 @@ pub fn dismiss_inbox_item(root: &Path, inbox_path: &str) -> Result<(), String> {
         });
     let mut new_front = set_frontmatter_field(&front, "dismissed_at", &chrono_lite_now());
     new_front = set_frontmatter_field(&new_front, "dismissed", "true");
-    let updated = format!("---\n{new_front}\n---\n{body}");
-    fs::write(&inbox_file, &updated).map_err(|e| e.to_string())?;
+    write_atomic(&inbox_file, &join_markdown(&raw, &new_front, &body))?;
     archive_inbox_file(root, &inbox_file, &id)
 }
 
@@ -1301,6 +1474,13 @@ fn extract_agents_learned(content: &str) -> String {
     out
 }
 
+/// What a scan did. `skipped` has one message per source file that could not be used.
+#[derive(Debug, Serialize, Clone, Default)]
+pub struct ScanResult {
+    pub written: usize,
+    pub skipped: Vec<String>,
+}
+
 fn upsert_inbox_stub(
     inbox: &Path,
     id: &str,
@@ -1325,7 +1505,7 @@ fn upsert_inbox_stub(
     Ok(true)
 }
 
-pub fn scan_agents_md_adapter(root: &Path) -> Result<usize, String> {
+pub fn scan_agents_md_adapter(root: &Path) -> Result<ScanResult, String> {
     let home = dirs::home_dir().ok_or("no home dir")?;
     let paths = [
         home.join("Projects/memspine/AGENTS.md"),
@@ -1335,12 +1515,19 @@ pub fn scan_agents_md_adapter(root: &Path) -> Result<usize, String> {
     fs::create_dir_all(&inbox).map_err(|e| e.to_string())?;
     let mut state = read_adapter_state(root)?;
     let mut written = 0usize;
+    let mut skipped = vec![];
 
     for path in paths {
         if !path.exists() {
             continue;
         }
-        let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+        let raw = match fs::read_to_string(&path) {
+            Ok(raw) => raw,
+            Err(e) => {
+                skipped.push(format!("{}: {}", path.display(), read_error(&e)));
+                continue;
+            }
+        };
         let learned = extract_agents_learned(&raw);
         if learned.trim().is_empty() {
             continue;
@@ -1378,19 +1565,20 @@ pub fn scan_agents_md_adapter(root: &Path) -> Result<usize, String> {
         }
     }
     write_adapter_state(root, &state)?;
-    Ok(written)
+    Ok(ScanResult { written, skipped })
 }
 
-pub fn scan_transcripts_adapter(root: &Path) -> Result<usize, String> {
+pub fn scan_transcripts_adapter(root: &Path) -> Result<ScanResult, String> {
     let home = dirs::home_dir().ok_or("no home dir")?;
     let projects = home.join(".cursor/projects");
     if !projects.exists() {
-        return Ok(0);
+        return Ok(ScanResult::default());
     }
     let inbox = root.join("inbox");
     fs::create_dir_all(&inbox).map_err(|e| e.to_string())?;
     let mut state = read_adapter_state(root)?;
     let mut written = 0usize;
+    let mut skipped = vec![];
     let cap = 10usize;
     let mut max_mtime = state.transcripts_last_scan;
 
@@ -1403,7 +1591,14 @@ pub fn scan_transcripts_adapter(root: &Path) -> Result<usize, String> {
         if !transcripts.is_dir() {
             continue;
         }
-        for entry in fs::read_dir(&transcripts).map_err(|e| e.to_string())? {
+        let entries = match fs::read_dir(&transcripts) {
+            Ok(entries) => entries,
+            Err(e) => {
+                skipped.push(format!("{}: {e}", transcripts.display()));
+                continue;
+            }
+        };
+        for entry in entries {
             if written >= cap {
                 break;
             }
@@ -1460,29 +1655,44 @@ pub fn scan_transcripts_adapter(root: &Path) -> Result<usize, String> {
     }
     state.transcripts_last_scan = max_mtime;
     write_adapter_state(root, &state)?;
-    Ok(written)
+    Ok(ScanResult { written, skipped })
 }
 
 /// Scan ~/.grill_sessions for closed sessions with decisions_locked → inbox (upsert by id).
-pub fn scan_grill_sessions(root: &Path) -> Result<usize, String> {
+pub fn scan_grill_sessions(root: &Path) -> Result<ScanResult, String> {
     let home = dirs::home_dir().ok_or("no home dir")?;
-    let sessions = home.join(".grill_sessions");
+    scan_grill_dir(root, &home.join(".grill_sessions"))
+}
+
+fn scan_grill_dir(root: &Path, sessions: &Path) -> Result<ScanResult, String> {
     if !sessions.exists() {
-        return Ok(0);
+        return Ok(ScanResult::default());
     }
     let inbox = root.join("inbox");
     fs::create_dir_all(&inbox).map_err(|e| e.to_string())?;
     let mut written = 0usize;
+    let mut skipped = vec![];
 
-    for entry in fs::read_dir(&sessions).map_err(|e| e.to_string())? {
+    for entry in fs::read_dir(sessions).map_err(|e| e.to_string())? {
         let entry = entry.map_err(|e| e.to_string())?;
         let path = entry.path();
         if path.extension().and_then(|e| e.to_str()) != Some("json") {
             continue;
         }
-        let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
-        let v: serde_json::Value =
-            serde_json::from_str(&raw).map_err(|e| format!("{}: {e}", path.display()))?;
+        let raw = match fs::read_to_string(&path) {
+            Ok(raw) => raw,
+            Err(e) => {
+                skipped.push(format!("{}: {}", path.display(), read_error(&e)));
+                continue;
+            }
+        };
+        let v: serde_json::Value = match serde_json::from_str(&raw) {
+            Ok(v) => v,
+            Err(e) => {
+                skipped.push(format!("{}: {e}", path.display()));
+                continue;
+            }
+        };
         if v.get("status").and_then(|s| s.as_str()) != Some("closed") {
             continue;
         }
@@ -1490,6 +1700,12 @@ pub fn scan_grill_sessions(root: &Path) -> Result<usize, String> {
             .get("name")
             .and_then(|s| s.as_str())
             .unwrap_or("session");
+        // The name becomes part of a file name and a frontmatter line.
+        let session_name: String = session_name
+            .chars()
+            .map(|c| if is_safe_file_id(&format!("x{c}")) { c } else { '-' })
+            .take(40)
+            .collect();
         let Some(locked) = v.get("decisions_locked").and_then(|d| d.as_array()) else {
             continue;
         };
@@ -1509,6 +1725,9 @@ pub fn scan_grill_sessions(root: &Path) -> Result<usize, String> {
                 .get("question")
                 .and_then(|x| x.as_str())
                 .unwrap_or("Grill decision")
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
                 .chars()
                 .take(80)
                 .collect::<String>();
@@ -1532,7 +1751,7 @@ pub fn scan_grill_sessions(root: &Path) -> Result<usize, String> {
             written += 1;
         }
     }
-    Ok(written)
+    Ok(ScanResult { written, skipped })
 }
 
 const INBOX_IMPORT_SOURCES: &[&str] = &["claude-mem", "cbm-adr"];
@@ -1545,6 +1764,9 @@ fn normalize_inbox_import_markdown(raw: &str) -> Result<(String, String, String)
     let id = parse_frontmatter_field(&front, "id")
         .map(|s| s.to_string())
         .ok_or("inbox-import file missing id")?;
+    if !is_safe_file_id(&id) {
+        return Err(format!("id {id:?} cannot be used as a file name"));
+    }
     let source = parse_frontmatter_field(&front, "source")
         .map(|s| s.to_string())
         .ok_or("inbox-import file missing source")?;
@@ -1562,13 +1784,14 @@ fn normalize_inbox_import_markdown(raw: &str) -> Result<(String, String, String)
 }
 
 /// Scan `vault/inbox-import/*.md` (P2b bridge) → upsert inbox stubs for claude-mem / CBM ADR exports.
-pub fn scan_inbox_import_adapter(root: &Path) -> Result<usize, String> {
+pub fn scan_inbox_import_adapter(root: &Path) -> Result<ScanResult, String> {
     let import_dir = root.join("inbox-import");
     fs::create_dir_all(&import_dir).map_err(|e| e.to_string())?;
     let inbox = root.join("inbox");
     fs::create_dir_all(&inbox).map_err(|e| e.to_string())?;
     let mut state = read_adapter_state(root)?;
     let mut written = 0usize;
+    let mut skipped = vec![];
 
     for entry in fs::read_dir(&import_dir).map_err(|e| e.to_string())? {
         let entry = entry.map_err(|e| e.to_string())?;
@@ -1576,13 +1799,25 @@ pub fn scan_inbox_import_adapter(root: &Path) -> Result<usize, String> {
         if path.extension().and_then(|e| e.to_str()) != Some("md") {
             continue;
         }
-        let raw = fs::read_to_string(&path).map_err(|e| e.to_string())?;
+        let raw = match fs::read_to_string(&path) {
+            Ok(raw) => raw,
+            Err(e) => {
+                skipped.push(format!("{}: {}", path.display(), read_error(&e)));
+                continue;
+            }
+        };
         let digest = hash_str(&raw);
         let key = path.display().to_string();
         if state.inbox_import.get(&key) == Some(&digest) {
             continue;
         }
-        let (id, _source, content) = normalize_inbox_import_markdown(&raw)?;
+        let (id, _source, content) = match normalize_inbox_import_markdown(&raw) {
+            Ok(parts) => parts,
+            Err(e) => {
+                skipped.push(format!("{}: {e}", file_label(&path)));
+                continue;
+            }
+        };
         let dest = inbox.join(format!("{id}.md"));
         let changed = if dest.exists() {
             let existing = fs::read_to_string(&dest).map_err(|e| e.to_string())?;
@@ -1602,7 +1837,7 @@ pub fn scan_inbox_import_adapter(root: &Path) -> Result<usize, String> {
         }
     }
     write_adapter_state(root, &state)?;
-    Ok(written)
+    Ok(ScanResult { written, skipped })
 }
 
 #[cfg(test)]
@@ -1653,14 +1888,14 @@ This ADR body should be stripped — link stub only.
         .unwrap();
 
         let n = scan_inbox_import_adapter(&dir).unwrap();
-        assert_eq!(n, 2);
+        assert_eq!(n.written, 2);
         let mem = fs::read_to_string(dir.join("inbox/claude-mem-obs-a.md")).unwrap();
         assert!(mem.contains("High-signal claude-mem"));
         let adr = fs::read_to_string(dir.join("inbox/cbm-adr-graph-v1.md")).unwrap();
         assert!(adr.contains("CBM ADR link stub"));
         assert!(!adr.contains("This ADR body should be stripped"));
 
-        assert_eq!(scan_inbox_import_adapter(&dir).unwrap(), 0);
+        assert_eq!(scan_inbox_import_adapter(&dir).unwrap().written, 0);
 
         fs::write(
             dir.join("inbox-import/obs-a.md"),
@@ -1676,7 +1911,7 @@ Updated observation body.
 "#,
         )
         .unwrap();
-        assert_eq!(scan_inbox_import_adapter(&dir).unwrap(), 1);
+        assert_eq!(scan_inbox_import_adapter(&dir).unwrap().written, 1);
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -1787,7 +2022,7 @@ Body
         )
         .unwrap();
 
-        let detail = update_lock_supersedes(&lock_path.display().to_string(), vec!["old-lock".into()])
+        let detail = update_lock_supersedes(&dir, &lock_path.display().to_string(), vec!["old-lock".into()])
             .unwrap();
         assert_eq!(detail.supersedes, vec!["old-lock".to_string()]);
         let raw = fs::read_to_string(&lock_path).unwrap();
@@ -2289,5 +2524,183 @@ mod seed_once_tests {
         fs::write(dir.join("taxes.txt"), "keep me").unwrap();
         ensure_vault(&dir).unwrap();
         assert_eq!(fs::read_to_string(dir.join("taxes.txt")).unwrap(), "keep me");
+    }
+}
+
+#[cfg(test)]
+mod frontmatter_and_safety_tests {
+    use super::*;
+
+    fn vault(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("memspine-safety-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        for sub in ["locks", "notes", "repos", "inbox/archive", "inbox-import"] {
+            fs::create_dir_all(dir.join(sub)).unwrap();
+        }
+        dir
+    }
+
+    fn put(dir: &Path, rel: &str, text: &str) -> String {
+        let p = dir.join(rel);
+        fs::write(&p, text).unwrap();
+        p.display().to_string()
+    }
+
+    #[test]
+    fn reads_crlf_bom_and_a_fence_on_the_last_line() {
+        for raw in [
+            "---\r\nid: a\r\nstatus: locked\r\n---\r\nBody\r\n",
+            "\u{feff}---\nid: a\nstatus: locked\n---\nBody\n",
+            "---\nid: a\nstatus: locked\n---",
+        ] {
+            let (front, _) = split_markdown(raw);
+            assert_eq!(front, "id: a\nstatus: locked", "{raw:?}");
+        }
+        assert_eq!(split_markdown("---\n---\nx"), (String::new(), "x".into()));
+        assert_eq!(split_markdown("no front\n---\n"), (String::new(), "no front\n---\n".into()));
+    }
+
+    #[test]
+    fn reads_every_list_style() {
+        for front in [
+            "repos: [api, \"web\"]",
+            "repos: ['api', 'web'] # both",
+            "repos:\n  - api\n  - \"web\"\nstatus: locked",
+            "repos:\n- api # first\n- web",
+            "repos: [\n  api,\n  web\n]",
+            "repos: [\"[[api]]\", \"[[web|Web app]]\"]",
+            "repos:\n  - \"[[api]]\"\n  - \"[[web|Web app]]\"",
+        ] {
+            assert_eq!(parse_repos(front), vec!["api", "web"], "{front:?}");
+        }
+        assert_eq!(parse_repos("repos: api"), vec!["api"]);
+        assert!(parse_repos("repos: []").is_empty());
+        assert!(parse_repos("repos:\nstatus: locked").is_empty());
+    }
+
+    #[test]
+    fn scalars_drop_quotes_and_comments_and_ignore_nested_keys() {
+        assert_eq!(parse_status("status: Locked   # proposed | locked"), "locked");
+        assert_eq!(parse_status("status: 'locked'"), "locked");
+        assert_eq!(parse_frontmatter_field("title: \"Fix #3 # now\"", "title"), Some("Fix #3 # now"));
+        assert_eq!(parse_frontmatter_field("title: C# rules", "title"), Some("C# rules"));
+        assert_eq!(parse_frontmatter_field("links:\n  id: nested\nid: real", "id"), Some("real"));
+    }
+
+    #[test]
+    fn saving_a_crlf_lock_keeps_one_block_and_its_line_endings() {
+        let dir = vault("crlf");
+        let p = put(&dir, "locks/a.md", "---\r\nid: a\r\nstatus: locked\r\n---\r\nBody\r\n");
+        let d = update_lock_status(&dir, &p, "superseded").unwrap();
+        assert_eq!(d.raw, "---\r\nid: a\r\nstatus: superseded\r\n---\r\nBody\r\n");
+        let d = update_lock_body(&dir, &p, &d.raw, "one\ntwo").unwrap();
+        assert_eq!(d.id, "a");
+        assert_eq!(d.path, p, "the path stays the one the UI knows");
+        assert_eq!(d.raw.matches('\n').count(), d.raw.matches("\r\n").count());
+    }
+
+    #[test]
+    fn saving_replaces_a_whole_block_list() {
+        let dir = vault("block");
+        let p = put(&dir, "locks/a.md", "---\nid: a\nsupersedes:\n  - old\n  - older\nstatus: locked\n---\nB\n");
+        let d = update_lock_supersedes(&dir, &p, vec!["x".into()]).unwrap();
+        assert_eq!(d.raw, "---\nid: a\nsupersedes: [\"x\"]\nstatus: locked\n---\nB\n");
+    }
+
+    #[test]
+    fn refuses_to_edit_unclosed_frontmatter() {
+        let dir = vault("unclosed");
+        let raw = "---\nid: a\nstatus: locked\n\nBody\n";
+        let p = put(&dir, "locks/a.md", raw);
+        assert!(update_lock_status(&dir, &p, "proposed").is_err());
+        assert_eq!(fs::read_to_string(&p).unwrap(), raw);
+        assert!(vault_problems(&dir)[0].contains("no closing"));
+    }
+
+    #[test]
+    fn writes_stay_inside_locks() {
+        let dir = vault("outside");
+        put(&dir, "notes/n.md", "keep");
+        put(&dir, "locks/x.txt", "keep");
+        for rel in ["notes/n.md", "locks/../notes/n.md", "locks/x.txt"] {
+            let p = dir.join(rel).display().to_string();
+            assert!(update_lock_status(&dir, &p, "locked").is_err(), "{rel}");
+            assert!(update_lock_supersedes(&dir, &p, vec![]).is_err(), "{rel}");
+            assert_eq!(fs::read_to_string(&p).unwrap(), "keep");
+        }
+        let p = dir.join("inbox/../notes/n.md").display().to_string();
+        assert!(promote_inbox_item(&dir, &p, "locked", false).is_err());
+        assert!(dismiss_inbox_item(&dir, &p).is_err());
+        assert!(list_repo_files(&dir, "../notes").unwrap().is_empty());
+    }
+
+    #[test]
+    fn import_and_promote_reject_ids_that_are_paths() {
+        let dir = vault("ids");
+        put(&dir, "inbox-import/bad.md", "---\nid: ../locks/evil\nsource: claude-mem\n---\nx\n");
+        put(&dir, "inbox-import/ok.md", "---\r\nid: fine\r\nsource: claude-mem\r\n---\r\nx\r\n");
+        let r = scan_inbox_import_adapter(&dir).unwrap();
+        assert_eq!(r.written, 1);
+        assert_eq!(r.skipped.len(), 1);
+        assert!(r.skipped[0].contains("bad.md"));
+        assert!(!dir.join("locks/evil.md").exists());
+
+        let p = put(&dir, "inbox/sneaky.md", "---\nid: ../evil\n---\nx\n");
+        assert!(promote_inbox_item(&dir, &p, "locked", true).is_err());
+        dismiss_inbox_item(&dir, &p).unwrap();
+        assert!(dir.join("inbox/archive/sneaky.md").exists());
+        assert!(!dir.join("evil.md").exists() && !dir.join("inbox/evil.md").exists());
+    }
+
+    #[test]
+    fn promote_keeps_block_list_repos() {
+        let dir = vault("promote");
+        let p = put(&dir, "inbox/a.md", "---\nid: a\nrepos:\n  - api\n---\nx\n");
+        assert_eq!(promote_inbox_item(&dir, &p, "locked", false).unwrap().repos, vec!["api"]);
+    }
+
+    #[test]
+    fn grill_scan_skips_bad_json_and_cleans_names() {
+        let dir = vault("grill");
+        let sessions = dir.join("sessions");
+        fs::create_dir_all(&sessions).unwrap();
+        fs::write(sessions.join("bad.json"), "{").unwrap();
+        fs::write(
+            sessions.join("ok.json"),
+            r#"{"status":"closed","name":"../../a:b","decisions_locked":[{"n":1,"question":"Q\nid: x","answer":"A"}]}"#,
+        )
+        .unwrap();
+        let r = scan_grill_dir(&dir, &sessions).unwrap();
+        assert_eq!((r.written, r.skipped.len()), (1, 1));
+        let items = list_inbox(&dir).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].id, "grill-..-..-a-b-q1");
+        assert_eq!(items[0].title, "Q id: x");
+    }
+
+    #[test]
+    fn one_unreadable_file_does_not_hide_the_rest() {
+        let dir = vault("bad");
+        put(&dir, "locks/good.md", "---\nid: good\nstatus: locked\n---\nsee this\n");
+        put(&dir, "notes/good.md", "note");
+        put(&dir, "inbox/good.md", "item");
+        for sub in ["locks", "notes", "inbox"] {
+            fs::write(dir.join(sub).join("bad.md"), [0xff, 0xfe, 0x41]).unwrap();
+        }
+        ensure_vault(&dir).unwrap();
+        assert_eq!(list_locks(&dir).unwrap().len(), 1);
+        assert_eq!(search_locks(&dir, "see").unwrap().len(), 1);
+        assert_eq!(list_notes(&dir).unwrap().len(), 1);
+        assert_eq!(list_inbox(&dir).unwrap().len(), 1);
+        let problems = vault_problems(&dir);
+        assert_eq!(problems.len(), 3, "{problems:?}");
+        assert!(problems.iter().any(|p| p.starts_with("locks/bad.md: not UTF-8")));
+    }
+
+    #[test]
+    fn reports_a_lock_left_with_two_frontmatter_blocks() {
+        let dir = vault("double");
+        put(&dir, "locks/a.md", "---\nstatus: superseded\n---\n---\r\nid: a\r\nstatus: locked\r\n---\r\nB\r\n");
+        assert!(vault_problems(&dir)[0].contains("two frontmatter blocks"));
     }
 }

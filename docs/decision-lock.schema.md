@@ -32,3 +32,10 @@ Offset pagination skips or duplicates rows when data changes between pages.
 
 (none)
 ```
+
+## What the app and MCP server accept
+
+- Unix or Windows line endings, with or without a BOM. Edits keep the file's line endings.
+- `repos` and `supersedes` as `[a, b]`, as `- a` lines, or as Obsidian links (`"[[a]]"`).
+- Quoted or bare values, and ` # comments` after them. Quote a title that contains ` #`.
+- Files must be UTF-8. Others are skipped and reported.

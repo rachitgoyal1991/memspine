@@ -20,6 +20,8 @@ type InboxDetail = {
 
 import type { MindwalkEmbedRequest } from "../graph/MindwalkEmbedPane";
 
+type ScanResult = { written: number; skipped: string[] };
+
 export type AdaptersPaneProps = {
   native: boolean;
   onInboxChange?: () => void;
@@ -77,7 +79,18 @@ export function AdaptersPane({
         await invoke<InboxDetail>("read_lock", { path: item.path }),
       );
     } catch (e) {
+      // Do not leave the previous item open: Promote and Dismiss act on it.
+      setSelected(null);
       setError(String(e));
+    }
+  }
+
+  /** Say what a scan added, and name the source files it could not use. */
+  async function showScan(result: ScanResult, what: string) {
+    setAdapterMsg(`${result.written} new ${what} in inbox.`);
+    await loadInbox();
+    if (result.skipped.length > 0) {
+      setError(`Skipped ${result.skipped.length}: ${result.skipped.join("; ")}`);
     }
   }
 
@@ -85,9 +98,7 @@ export function AdaptersPane({
     setBusy(true);
     setError(null);
     try {
-      const n = await invoke<number>("scan_grill_adapter");
-      setAdapterMsg(`${n} new grill decision(s) in inbox.`);
-      await loadInbox();
+      await showScan(await invoke<ScanResult>("scan_grill_adapter"), "grill decision(s)");
     } catch (e) {
       setError(String(e));
     } finally {
@@ -99,9 +110,7 @@ export function AdaptersPane({
     setBusy(true);
     setError(null);
     try {
-      const n = await invoke<number>(command);
-      setAdapterMsg(`${n} new ${label} stub(s) in inbox.`);
-      await loadInbox();
+      await showScan(await invoke<ScanResult>(command), `${label} stub(s)`);
     } catch (e) {
       setError(String(e));
     } finally {

@@ -331,3 +331,33 @@ test("Graph Filters show Kind, Status, Repo, and Edge kind and support All/None"
   await expect(acmeBox).not.toBeChecked();
 });
 
+
+// ---- Errors are shown, not hidden ----
+
+test("a vault that cannot load shows the real error, not the web preview", async ({ page }) => {
+  await installTauriMock(page, { fail: { ensure_vault: "mkdir locks: access denied" } });
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("Could not load the vault: mkdir locks: access denied");
+  await expect(page.getByText("web preview")).toHaveCount(0);
+});
+
+test("a plain browser without the app is still the web preview", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("web preview")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("skipped vault files are listed while the rest still loads", async ({ page }) => {
+  await start(page, { problems: ["locks/bad.md: not UTF-8 text; re-save it as UTF-8"] });
+  await page.getByText("1 vault file needs attention").click();
+  await expect(page.getByText("locks/bad.md: not UTF-8 text")).toBeVisible();
+});
+
+test("Replay and Adapters show load and scan problems", async ({ page }) => {
+  await start(page, { fail: { list_replay_sessions: "no home dir" }, scanSkipped: ["inbox-import/bad.md: file missing id"] });
+  await nav(page, "Replay").click();
+  await expect(page.getByText("no home dir")).toBeVisible();
+  await nav(page, "Adapters").click();
+  await page.getByRole("button", { name: /Scan inbox-import/ }).click();
+  await expect(page.getByText("Skipped 1: inbox-import/bad.md: file missing id")).toBeVisible();
+});

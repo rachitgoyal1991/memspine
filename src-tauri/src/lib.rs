@@ -30,6 +30,11 @@ fn ensure_vault() -> Result<String, String> {
 }
 
 #[tauri::command]
+fn vault_problems() -> Vec<String> {
+    vault::vault_problems(&root())
+}
+
+#[tauri::command]
 fn get_vault_settings() -> Result<VaultSettings, String> {
     vault::get_vault_settings()
 }
@@ -65,6 +70,7 @@ fn list_locks_for_repo(repo_name: String) -> Result<Vec<DecisionLockSummary>, St
 
 #[tauri::command]
 fn read_lock(path: String) -> Result<DecisionLockDetail, String> {
+    vault::checked_vault_path(&root(), &path, &["locks", "inbox"])?;
     vault::read_lock(&path)
 }
 
@@ -84,7 +90,7 @@ fn create_lock(
 #[tauri::command]
 fn update_lock_status(path: String, status: String) -> Result<DecisionLockDetail, String> {
     let r = root();
-    let detail = vault::update_lock_status(&path, &status)?;
+    let detail = vault::update_lock_status(&r, &path, &status)?;
     let _ = vault::rebuild_graph(&r);
     Ok(detail)
 }
@@ -105,7 +111,7 @@ fn update_lock_supersedes(
     supersedes: Vec<String>,
 ) -> Result<DecisionLockDetail, String> {
     let r = root();
-    let detail = vault::update_lock_supersedes(&path, supersedes)?;
+    let detail = vault::update_lock_supersedes(&r, &path, supersedes)?;
     let _ = vault::rebuild_graph(&r);
     Ok(detail)
 }
@@ -133,6 +139,7 @@ fn list_notes() -> Result<Vec<NoteSummary>, String> {
 
 #[tauri::command]
 fn read_note(path: String) -> Result<NoteDetail, String> {
+    vault::checked_vault_path(&root(), &path, &["notes"])?;
     vault::read_note(&path)
 }
 
@@ -151,6 +158,7 @@ fn list_repo_files(repo_name: String) -> Result<Vec<NoteSummary>, String> {
 
 #[tauri::command]
 fn read_repo_overlay(path: String) -> Result<NoteDetail, String> {
+    vault::checked_vault_path(&root(), &path, &["repos"])?;
     vault::read_repo_overlay(&path)
 }
 
@@ -194,28 +202,28 @@ fn list_inbox() -> Result<Vec<InboxItem>, String> {
 }
 
 #[tauri::command]
-fn scan_grill_adapter() -> Result<usize, String> {
+fn scan_grill_adapter() -> Result<vault::ScanResult, String> {
     let r = root();
     vault::ensure_vault(&r)?;
     vault::scan_grill_sessions(&r)
 }
 
 #[tauri::command]
-fn scan_agents_md_adapter() -> Result<usize, String> {
+fn scan_agents_md_adapter() -> Result<vault::ScanResult, String> {
     let r = root();
     vault::ensure_vault(&r)?;
     vault::scan_agents_md_adapter(&r)
 }
 
 #[tauri::command]
-fn scan_transcripts_adapter() -> Result<usize, String> {
+fn scan_transcripts_adapter() -> Result<vault::ScanResult, String> {
     let r = root();
     vault::ensure_vault(&r)?;
     vault::scan_transcripts_adapter(&r)
 }
 
 #[tauri::command]
-fn scan_inbox_import_adapter() -> Result<usize, String> {
+fn scan_inbox_import_adapter() -> Result<vault::ScanResult, String> {
     let r = root();
     vault::ensure_vault(&r)?;
     vault::scan_inbox_import_adapter(&r)
@@ -305,6 +313,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_vault_root,
             ensure_vault,
+            vault_problems,
             get_vault_settings,
             set_vault_root,
             inspect_vault_folder,

@@ -14,37 +14,75 @@ function vaultRoot(): string {
   return process.env.MEMSPINE_VAULT ?? path.join(os.homedir(), "MemspineVault");
 }
 
+// Frontmatter reading. Keep these rules the same as src-tauri/src/vault.rs, so agents and the
+// app agree on what a lock says.
+
+/** Split into frontmatter and body with "\n" line endings. Accepts a BOM, CRLF files and a closing --- on the last line. */
 function splitMarkdown(raw: string): { front: string; body: string } {
-  if (!raw.startsWith("---\n")) return { front: "", body: raw };
-  const end = raw.indexOf("\n---\n", 4);
-  if (end < 0) return { front: "", body: raw };
-  return {
-    front: raw.slice(4, end),
-    body: raw.slice(end + 5),
-  };
+  const text = raw.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
+  const lines = text.split("\n");
+  if (lines[0].trimEnd() !== "---") return { front: "", body: text };
+  const end = lines.findIndex((l, i) => i > 0 && l.trimEnd() === "---");
+  if (end < 0) return { front: "", body: text };
+  return { front: lines.slice(1, end).join("\n"), body: lines.slice(end + 1).join("\n") };
+}
+
+/** Text after a top-level `key:`, plus its continuation lines (indented, or `- item` entries). */
+function rawField(front: string, key: string): { head: string; more: string[] } | undefined {
+  const lines = front.split("\n");
+  const start = lines.findIndex((l) => l.startsWith(`${key}:`));
+  if (start < 0) return undefined;
+  let end = start + 1;
+  while (end < lines.length && /^([ \t\]]|- |-$)/.test(lines[end])) end++;
+  return { head: lines[start].slice(key.length + 1).trim(), more: lines.slice(start + 1, end) };
+}
+
+function stripComment(v: string): string {
+  return v.trim().replace(/(^|[ \t])#.*$/, "").trim();
+}
+
+/** Drop a trailing ` # comment`, then surrounding quotes. A # inside quotes is kept. */
+function scalar(raw: string): string {
+  const v = raw.trim();
+  const quoted = /^(["'])(.*)\1\s*(#.*)?$/.exec(v);
+  return quoted ? quoted[2] : stripComment(v).replace(/^"+|"+$/g, "");
 }
 
 function field(front: string, key: string): string | undefined {
-  for (const line of front.split("\n")) {
-    const t = line.trim();
-    if (t.startsWith(`${key}:`)) {
-      return t.slice(key.length + 1).trim().replace(/^"|"$/g, "");
-    }
-  }
-  return undefined;
+  const f = rawField(front, key);
+  return (f && scalar(f.head)) || undefined;
+}
+
+/** Files the last listing of each folder had to skip, so a tool can say its answer is incomplete. */
+const unreadable = new Map<string, string[]>();
+
+/** `{ unreadable: [...] }` when files were skipped, otherwise nothing. */
+function skippedFiles(subdir: string) {
+  const names = unreadable.get(subdir) ?? [];
+  return names.length ? { unreadable: names } : {};
 }
 
 function listMdInDir(
   subdir: string,
 ): Array<{ id: string; title: string; path: string; body: string; front: string }> {
   const dir = path.join(vaultRoot(), subdir);
+  const skipped: string[] = [];
+  unreadable.set(subdir, skipped);
   if (!fs.existsSync(dir)) return [];
   const out = [];
   for (const name of fs.readdirSync(dir)) {
     if (!name.endsWith(".md")) continue;
     const p = path.join(dir, name);
-    if (!fs.statSync(p).isFile()) continue;
-    const raw = fs.readFileSync(p, "utf8");
+    let raw: string;
+    try {
+      if (!fs.statSync(p).isFile()) continue;
+      // fatal: a file in another encoding is reported, not returned as garbled text
+      raw = new TextDecoder("utf-8", { fatal: true }).decode(fs.readFileSync(p));
+    } catch (e) {
+      console.error(`memspine: skipped ${p}: ${e}`);
+      skipped.push(`${subdir}/${name}`);
+      continue;
+    }
     const { front, body } = splitMarkdown(raw);
     out.push({
       id: field(front, "id") ?? name.replace(/\.md$/, ""),
@@ -57,14 +95,21 @@ function listMdInDir(
   return out.sort((a, b) => a.title.localeCompare(b.title));
 }
 
-/** Inline YAML list, e.g. `repos: [my-api, "my-web"]` -> ["my-api", "my-web"]. */
+/**
+ * A YAML list: `[a, "b"]` (also wrapped over lines), `- a` entries as Obsidian writes them, or a
+ * bare single value. Obsidian links ("[[a]]", "[[a|label]]") become the id.
+ */
 function listField(front: string, key: string): string[] {
-  const raw = field(front, key);
-  if (!raw) return [];
-  const inner = raw.trim().replace(/^\[/, "").replace(/\]$/, "");
-  return inner
-    .split(",")
-    .map((x) => x.trim().replace(/^"|"$/g, ""))
+  const f = rawField(front, key);
+  if (!f) return [];
+  const head = stripComment(f.head);
+  const more = f.more.map((l) => l.trim());
+  const items =
+    !head && !more.some((l) => l.startsWith("["))
+      ? more.filter((l) => l.startsWith("-")).map((l) => l.slice(1))
+      : [head, ...more.map(stripComment)].join(" ").trim().replace(/^\[(.*)\]$/, "$1").split(",");
+  return items
+    .map((i) => scalar(i).replace(/^\[\[([^|\]]*).*\]\]$/, "$1").trim())
     .filter(Boolean);
 }
 
@@ -92,7 +137,7 @@ function listLocks() {
   return listMdInDir("locks")
     .map((item) => ({
       ...item,
-      status: field(item.front, "status") ?? "proposed",
+      status: (field(item.front, "status") ?? "proposed").toLowerCase(),
       repos: listField(item.front, "repos"),
       supersedes: listField(item.front, "supersedes"),
       created: field(item.front, "created"),
@@ -230,6 +275,7 @@ server.tool(
               count: hits.length,
               total,
               truncated,
+              ...skippedFiles("locks"),
               locks: hits.map((h) => ({
                 id: h.id,
                 title: h.title,
@@ -263,7 +309,7 @@ server.tool(
         content: [
           {
             type: "text",
-            text: JSON.stringify({ error: "not_found", id, vault: vaultRoot() }),
+            text: JSON.stringify({ error: "not_found", id, vault: vaultRoot(), ...skippedFiles("locks") }),
           },
         ],
         isError: true,
@@ -332,6 +378,7 @@ server.tool(
               count: hits.length,
               total,
               truncated,
+              ...skippedFiles("inbox"),
               items: hits.map((h) => ({
                 id: h.id,
                 title: h.title,
@@ -363,7 +410,7 @@ server.tool(
         content: [
           {
             type: "text",
-            text: JSON.stringify({ error: "not_found", id, vault: vaultRoot() }),
+            text: JSON.stringify({ error: "not_found", id, vault: vaultRoot(), ...skippedFiles("inbox") }),
           },
         ],
         isError: true,
@@ -416,6 +463,7 @@ server.tool(
               count: hits.length,
               total,
               truncated,
+              ...skippedFiles("notes"),
               notes: hits.map((h) => ({
                 id: h.id,
                 title: h.title,
@@ -446,7 +494,7 @@ server.tool(
         content: [
           {
             type: "text",
-            text: JSON.stringify({ error: "not_found", id, vault: vaultRoot() }),
+            text: JSON.stringify({ error: "not_found", id, vault: vaultRoot(), ...skippedFiles("notes") }),
           },
         ],
         isError: true,
