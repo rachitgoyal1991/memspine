@@ -229,3 +229,38 @@ test("direct links are unchanged next to the new lineage block", async () => {
   assert.deepEqual(g.superseded_by, ["chain-c-v1"]);
   assert.ok(g.lineage && Array.isArray(g.lineage.earlier));
 });
+
+// ---- frontmatter styles and bad files, in a vault of their own ----
+
+test("reads CRLF, BOM, block lists, comments and quotes, and reports files it cannot read", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "memspine-mcp-front-"));
+  fs.mkdirSync(path.join(dir, "locks"));
+  const put = (name, text) => fs.writeFileSync(path.join(dir, "locks", name), text);
+  put("old.md", "---\nid: old\nstatus: superseded\n---\nx\n");
+  put("crlf.md", "---\r\nid: crlf-id\r\nstatus: locked\r\nrepos: [api]\r\n---\r\nx\r\n");
+  put("bom.md", "\uFEFF---\nid: bom-id\nstatus: locked\nrepos: [api]\n---\nx\n");
+  put("block.md", "---\nid: block-id\nstatus: locked\nrepos:\n  - api\nsupersedes:\n- \"[[old|Old one]]\"\n---\nx\n");
+  put("wrap.md", "---\nid: wrap-id\nstatus: locked\nrepos: [\n  api,\n  web\n]\n---\nx\n");
+  put("comment.md", "---\nid: 'comment-id'\nstatus: Locked   # proposed | locked\nrepos: ['api'] # one\n---\nx\n");
+  put("eof.md", "---\nid: eof-id\nstatus: locked\nrepos: [api]\n---");
+  fs.writeFileSync(path.join(dir, "locks", "bad.md"), Buffer.from([0xff, 0xfe, 0x41]));
+  const c = new Client({ name: "test", version: "1" });
+  try {
+    await c.connect(
+      new StdioClientTransport({ command: process.execPath, args: [entry], env: { ...process.env, MEMSPINE_VAULT: dir }, stderr: "ignore" }),
+    );
+    const ask = async (name, args) => JSON.parse((await c.callTool({ name, arguments: args })).content[0].text);
+    const r = await ask("query_locks", { query: "", status: "locked", repo: "api" });
+    assert.deepEqual(r.locks.map((l) => l.id).sort(), ["block-id", "bom-id", "comment-id", "crlf-id", "eof-id", "wrap-id"]);
+    assert.deepEqual(r.unreadable, ["locks/bad.md"]);
+    assert.deepEqual((await ask("get_lock", { id: "old" })).lineage.current, ["block-id"]);
+  } finally {
+    await c.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("unreadable is left out when every file could be read", async () => {
+  const { data } = await call("query_locks", { query: "pagination" });
+  assert.equal("unreadable" in data, false);
+});

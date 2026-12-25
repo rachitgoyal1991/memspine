@@ -51,6 +51,7 @@ export function ReplayPane({
       setSessions([]);
       return;
     }
+    setError(null);
     try {
       setSessions(await invoke<ReplaySession[]>("list_replay_sessions"));
       setMindwalk(await invoke<MindwalkStatus>("mindwalk_status"));
@@ -136,6 +137,7 @@ export function ReplayPane({
         <button type="button" className="linkish" onClick={() => void load()}>
           Refresh sessions
         </button>
+        {!selected && error && <p className="banner">{error}</p>}
         <ul className="list">
           {sessions.map((s) => (
             <li key={s.path}>

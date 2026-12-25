@@ -305,9 +305,21 @@ pub fn list_replay_sessions() -> Result<Vec<ReplaySessionSummary>, String> {
             if path.extension().and_then(|e| e.to_str()) != Some("json") {
                 continue;
             }
-            let raw = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
-            let v: serde_json::Value =
-                serde_json::from_str(&raw).map_err(|e| format!("{}: {e}", path.display()))?;
+            let parsed = std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok());
+            // Keep a broken file in the list: opening it shows what is wrong with it.
+            let Some(v) = parsed else {
+                let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("grill");
+                out.push(ReplaySessionSummary {
+                    id: format!("grill-{stem}"),
+                    label: format!("Grill · {stem} (unreadable)"),
+                    source: "grill".into(),
+                    path: path.display().to_string(),
+                    repo_path: None,
+                });
+                continue;
+            };
             if v.get("status").and_then(|s| s.as_str()) != Some("closed") {
                 continue;
             }

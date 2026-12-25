@@ -8,6 +8,12 @@ export type MockOptions = {
   envOverride?: string | null;
   /** Pretend the optional mindwalk tool is installed. */
   mindwalk?: boolean;
+  /** Make these commands fail with the given message. */
+  fail?: Record<string, string>;
+  /** Vault files the backend had to skip. */
+  problems?: string[];
+  /** Source files the inbox-import scan had to skip. */
+  scanSkipped?: string[];
 };
 
 /**
@@ -35,6 +41,7 @@ export async function installTauriMock(page: Page, opts: MockOptions = {}) {
 
       const h: Record<string, (a: any) => unknown> = {
         ensure_vault: () => state.root,
+        vault_problems: () => o.problems,
         get_vault_root: () => state.root,
         get_vault_settings: () => ({ vault_root: state.root }),
         set_vault_root: (a) => a.path,
@@ -90,10 +97,10 @@ export async function installTauriMock(page: Page, opts: MockOptions = {}) {
         get_graph: () => clone(state.graph),
         rebuild_graph: () => clone(state.graph),
         list_inbox: () => state.inbox.map(({ body: _b, ...rest }) => rest),
-        scan_grill_adapter: () => { addInboxStub("grill"); return 1; },
-        scan_agents_md_adapter: () => { addInboxStub("agents-md"); return 1; },
-        scan_transcripts_adapter: () => 0,
-        scan_inbox_import_adapter: () => 0,
+        scan_grill_adapter: () => { addInboxStub("grill"); return { written: 1, skipped: [] }; },
+        scan_agents_md_adapter: () => { addInboxStub("agents-md"); return { written: 1, skipped: [] }; },
+        scan_transcripts_adapter: () => ({ written: 0, skipped: [] }),
+        scan_inbox_import_adapter: () => ({ written: 0, skipped: o.scanSkipped }),
         promote_inbox_item: (a) => {
           const i = state.inbox.find((x) => x.path === a.inboxPath);
           if (!i) throw `not found: ${a.inboxPath}`;
@@ -113,6 +120,7 @@ export async function installTauriMock(page: Page, opts: MockOptions = {}) {
       };
 
       let cb = 0;
+      (window as any).isTauri = true;
       (window as any).__TAURI_INTERNALS__ = {
         metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
         transformCallback: (fn: unknown) => { const id = ++cb; (window as any)[`_${id}`] = fn; return id; },
@@ -122,6 +130,7 @@ export async function installTauriMock(page: Page, opts: MockOptions = {}) {
           calls.push(cmd);
           if (cmd === "plugin:dialog|open") return o.dialogResult;
           if (cmd.startsWith("plugin:")) return null;
+          if (cmd in o.fail) throw o.fail[cmd];
           if (!(cmd in h)) { errors.push(`unmocked command: ${cmd}`); return null; }
           return clone(h[cmd](args || {}));
         },
@@ -134,6 +143,6 @@ export async function installTauriMock(page: Page, opts: MockOptions = {}) {
         editOnDisk: (path: string) => { find(path).raw += "\nExternal line.\n"; },
       };
     },
-    { F: fixture, o: { dialogResult: opts.dialogResult ?? null, envOverride: opts.envOverride ?? null, mindwalk: opts.mindwalk ?? false } },
+    { F: fixture, o: { dialogResult: opts.dialogResult ?? null, envOverride: opts.envOverride ?? null, mindwalk: opts.mindwalk ?? false, fail: opts.fail ?? {}, problems: opts.problems ?? [], scanSkipped: opts.scanSkipped ?? [] } },
   );
 }
