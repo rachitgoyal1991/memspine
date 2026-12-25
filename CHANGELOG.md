@@ -43,6 +43,15 @@ App release: create and edit locks without leaving the app. Installers for macOS
 - The graph canvas is sized to its panel instead of the window, so it is no longer off-centre or clipped
 - The sidebar and page favicon use the new logo
 
+## memspine-mcp 0.1.6 (2026-12-25)
+
+MCP server only. Install with `npx -y memspine-mcp`, or use the `memspine.mcpb` bundle on the [mcp-v0.1.6 release](https://github.com/rachitgoyal1991/memspine/releases/tag/mcp-v0.1.6).
+
+### Fixed
+- Locks saved with Windows (CRLF) line endings were read as if they had no frontmatter, so a locked decision was returned as `proposed` and `status: "locked"` or `repo` filters missed it
+- `repos` and `supersedes` written as `- item` lists (the way Obsidian writes them), wrapped lists, `# comments`, single quotes, a BOM, `Locked` with a capital, and a closing `---` on the last line are now understood
+- One unreadable file no longer fails every query. Files that had to be skipped are named in `unreadable`
+
 ## memspine-mcp 0.1.5 (2026-12-22)
 
 MCP server only. Install with `npx -y memspine-mcp`, or use the `memspine.mcpb` bundle on the [mcp-v0.1.5 release](https://github.com/rachitgoyal1991/memspine/releases/tag/mcp-v0.1.5).
