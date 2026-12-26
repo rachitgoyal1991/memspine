@@ -45,7 +45,7 @@ Every installer is built by [GitHub Actions](.github/workflows/release.yml), and
 - **Notes, repos and inbox**: Obsidian-compatible notes, per-repo overlays, and an inbox where adapter finds wait for a human to promote them.
 - **Adapters**: scan grill sessions, `AGENTS.md` files and agent transcripts for candidate decisions (nothing is auto-ingested).
 - **Replay**: a decision timeline with the code footprint of each step.
-- **MCP server**: `query_locks`, `get_lock`, `query_inbox`, `get_inbox_item`, `query_notes`, `get_note`, so agents check locks first.
+- **MCP server**: `query_locks`, `get_lock`, `get_repo_brief`, `query_inbox`, `get_inbox_item`, `query_notes`, `get_note`, so agents check locks first.
 
 ## Connect your agent (MCP)
 

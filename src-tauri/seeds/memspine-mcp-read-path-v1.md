@@ -17,6 +17,7 @@ Local stdio MCP (`mcp/`, Cursor server `memspine` / `user-memspine`) exposes:
 
 - `query_locks` — search locks (prefer `status: locked`)
 - `get_lock` — fetch one lock by id
+- `get_repo_brief` — every binding lock for one repo, global ones included
 
 **Inbox (read-only awareness — NOT authority until human promote):**
 

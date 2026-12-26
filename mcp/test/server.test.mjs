@@ -71,9 +71,9 @@ after(async () => {
   fs.rmSync(vault, { recursive: true, force: true });
 });
 
-test("lists six read-only tools", async () => {
+test("lists seven read-only tools", async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["get_inbox_item", "get_lock", "get_note", "query_inbox", "query_locks", "query_notes"]);
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["get_inbox_item", "get_lock", "get_note", "get_repo_brief", "query_inbox", "query_locks", "query_notes"]);
   assert.ok(tools.every((t) => t.annotations?.readOnlyHint === true));
 });
 
@@ -81,6 +81,7 @@ test("publishes server instructions on initialize", () => {
   const instructions = client.getInstructions();
   assert.ok(instructions && instructions.length > 0, "expected server instructions");
   assert.match(instructions, /query_locks/);
+  assert.match(instructions, /get_repo_brief/);
   assert.match(instructions, /lineage\.is_current/);
   assert.match(instructions, /read-only/i);
 });
@@ -263,4 +264,90 @@ test("reads CRLF, BOM, block lists, comments and quotes, and reports files it ca
 test("unreadable is left out when every file could be read", async () => {
   const { data } = await call("query_locks", { query: "pagination" });
   assert.equal("unreadable" in data, false);
+});
+
+// ---- get_repo_brief, in a vault of its own ----
+
+test("get_repo_brief", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "memspine-mcp-brief-"));
+  fs.mkdirSync(path.join(dir, "locks"));
+  const put = (id, status, repos, supersedes = [], body = `text of ${id}`) =>
+    fs.writeFileSync(
+      path.join(dir, "locks", `${id}.md`),
+      `---\nid: ${id}\ntitle: ${id}\nstatus: ${status}\nrepos: [${repos}]\nsupersedes: [${supersedes}]\n---\n\n${body}\n`,
+    );
+  put("a-global", "locked", []);
+  put("api-1", "locked", ["My-Api"]);
+  put("api-2", "locked", ["web", "acme/my-api"], [], "x".repeat(1500));
+  put("web-1", "locked", ["web"]);
+  put("api-draft", "proposed", ["my-api"], ["api-1"]);
+  put("global-draft", "proposed", []);
+  put("api-gone", "superseded", ["my-api"]);
+  // still "locked" although a newer locked decision replaced it
+  put("api-stale", "locked", ["my-api"], ["api-gone"]);
+  put("api-fresh", "locked", ["my-api"], ["api-stale"]);
+  // two locks that supersede each other
+  put("loop-1", "locked", ["loop"], ["loop-2"]);
+  put("loop-2", "locked", ["loop"], ["loop-1"]);
+  for (let i = 0; i < 40; i++) put(`big-${i}`, "locked", ["big"]);
+  const c = new Client({ name: "test", version: "1" });
+  const brief = async (repo) => JSON.parse((await c.callTool({ name: "get_repo_brief", arguments: { repo } })).content[0].text);
+  const ids = (list) => list.map((l) => l.id);
+  try {
+    await c.connect(
+      new StdioClientTransport({ command: process.execPath, args: [entry], env: { ...process.env, MEMSPINE_VAULT: dir }, stderr: "ignore" }),
+    );
+
+    await t.test("returns the repo's binding locks, then global ones", async () => {
+      const r = await brief("my-api");
+      assert.deepEqual(ids(r.locks), ["api-1", "api-2", "api-fresh", "a-global"]);
+      assert.deepEqual(r.locks.map((l) => l.scope), ["repo", "repo", "repo", "global"]);
+      assert.equal(r.count, 4);
+      assert.equal(r.locks[0].text, "text of api-1");
+      assert.equal("known_repos" in r, false);
+    });
+
+    await t.test("lists drafts and replaced locks apart from binding ones", async () => {
+      const r = await brief("my-api");
+      assert.deepEqual(ids(r.drafts), ["api-draft", "global-draft"]);
+      assert.deepEqual(r.replaced, [{ id: "api-stale", title: "api-stale", scope: "repo", replaced_by: ["api-fresh"] }]);
+    });
+
+    await t.test("marks long decisions, and only those", async () => {
+      const [short, long] = (await brief("my-api")).locks;
+      assert.equal("text_truncated" in short, false);
+      assert.equal(long.text.length, 1000);
+      assert.equal(long.text_truncated, true);
+    });
+
+    await t.test("accepts names, owners, URLs and paths in any case", async () => {
+      const expected = ids((await brief("my-api")).locks);
+      for (const repo of ["MY-API", " my-api/ ", "acme/my-api", "https://github.com/acme/my-api.git", "git@github.com:acme/my-api.git", "C:\\code\\My-Api", "/home/me/my-api/"]) {
+        assert.deepEqual(ids((await brief(repo)).locks), expected, repo);
+      }
+      // another owner's repo of the same name: only the tag without an owner matches
+      assert.deepEqual(ids((await brief("other/my-api")).locks), ["api-1", "api-fresh", "a-global"]);
+    });
+
+    await t.test("an unknown repo gets global locks and the names in use", async () => {
+      const r = await brief("my-ap");
+      assert.deepEqual(ids(r.locks), ["a-global"]);
+      assert.deepEqual(r.known_repos, ["My-Api", "acme/my-api", "big", "loop", "my-api", "web"]);
+    });
+
+    await t.test("never cuts the list, and keeps locks that supersede each other", async () => {
+      assert.equal((await brief("big")).count, 41);
+      const r = await brief("loop");
+      assert.deepEqual(ids(r.locks), ["loop-1", "loop-2", "a-global"]);
+      assert.deepEqual(r.replaced, []);
+    });
+
+    await t.test("rejects an empty repo", async () => {
+      const r = await c.callTool({ name: "get_repo_brief", arguments: { repo: "  " } }).catch(() => ({ isError: true }));
+      assert.equal(r.isError, true);
+    });
+  } finally {
+    await c.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -41,7 +41,7 @@ Agents **must** query locked decisions in scope before inventing policy (grill /
 2. **Search + graph:** `search_locks`, wikilink `graph.json`, 2D/3D force-graph viz of vault locks (filters, detail pane, client node budget) — done; app-wide Light/Dark/System appearance via `data-theme`  
 
 3. **Seed + adapters:** Sample lock seeds (upsert-by-id) and read-only inbox adapters (`grill`, `AGENTS.md` Learned sections, Cursor transcripts, and manual `inbox-import/` bridge for `claude-mem` / CBM ADRs) with manual promote/dismiss — done  
-4. **Agent MCP:** `mcp/` stdio (`memspine-mcp`) — read-only `query_locks`, `get_lock` (with `lineage`), `query_inbox`, `get_inbox_item`, `query_notes`, `get_note`, and server `instructions` — done
+4. **Agent MCP:** `mcp/` stdio (`memspine-mcp`) — read-only `query_locks`, `get_lock` (with `lineage`), `get_repo_brief`, `query_inbox`, `get_inbox_item`, `query_notes`, `get_note`, and server `instructions` — done
 
 ## Grill locks (`memspine-p2-p5`)
 
