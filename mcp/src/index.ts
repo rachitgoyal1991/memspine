@@ -179,8 +179,8 @@ function lineageOf(lock: LockRow, all: LockRow[]) {
     return l ? { id: l.id, title: l.title, status: l.status } : { id, missing: true };
   };
   const successorsOf = (id: string) => all.filter((l) => l.supersedes.includes(id)).map((l) => l.id);
-  const walk = (start: string[], next: (id: string) => string[]) => {
-    const seen = new Set<string>([lock.id]);
+  const walk = (origin: string, start: string[], next: (id: string) => string[]) => {
+    const seen = new Set<string>([origin]);
     const out: string[] = [];
     const queue = [...start];
     while (queue.length) {
@@ -192,14 +192,14 @@ function lineageOf(lock: LockRow, all: LockRow[]) {
     }
     return out;
   };
-  const earlierIds = walk(lock.supersedes, (id) => byId.get(id)?.supersedes ?? []);
-  const laterIds = walk(successorsOf(lock.id), successorsOf);
+  const earlierIds = walk(lock.id, lock.supersedes, (id) => byId.get(id)?.supersedes ?? []);
+  const laterIds = walk(lock.id, successorsOf(lock.id), successorsOf);
 
   const chain = [lock, ...laterIds.map((id) => byId.get(id)).filter((l): l is LockRow => !!l)];
   const binding = chain.filter((l) => l.status === "locked");
   const bindingIds = new Set(binding.map((l) => l.id));
   const current = binding
-    .filter((l) => !walk(successorsOf(l.id), successorsOf).some((id) => id !== l.id && bindingIds.has(id)))
+    .filter((l) => !walk(l.id, successorsOf(l.id), successorsOf).some((id) => bindingIds.has(id)))
     .map((l) => l.id);
 
   return {
@@ -207,6 +207,72 @@ function lineageOf(lock: LockRow, all: LockRow[]) {
     later: laterIds.map(ref),
     current,
     is_current: current.includes(lock.id),
+  };
+}
+
+/** `C:\\code\\My-Api`, `git@host:acme/my-api.git` and `acme/my-api` -> { name: "my-api", owner }. */
+function parseRepo(raw: string): { name: string; owner?: string } {
+  const parts = raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\\/]+$/, "")
+    .replace(/\.git$/, "")
+    .split(/[\\/:]+/)
+    .filter(Boolean);
+  // Only a plain owner/name says who owns the repo; in a path, the parent is just a folder.
+  const plain = /^[^\\/:]+\/[^\\/:]+$/.test(raw.trim().replace(/\/$/, ""));
+  return { name: parts.at(-1) ?? "", owner: plain ? parts[0] : undefined };
+}
+
+function sameRepo(a: string, b: string): boolean {
+  const x = parseRepo(a);
+  const y = parseRepo(b);
+  return !!x.name && x.name === y.name && (!x.owner || !y.owner || x.owner === y.owner);
+}
+
+const BRIEF_EXCERPT = 1000;
+
+/** Everything decided for one repo: locks tagged with it, then locks with no repo tag (global). */
+function repoBrief(repo: string) {
+  const all = listLocks();
+  const tagged = all.filter((l) => l.repos.some((r) => sameRepo(r, repo)));
+  const inScope = [
+    ...tagged.map((lock) => ({ lock, scope: "repo" })),
+    ...all.filter((l) => l.repos.length === 0).map((lock) => ({ lock, scope: "global" })),
+  ];
+  const locks = [];
+  const replaced = [];
+  for (const { lock, scope } of inScope.filter((x) => x.lock.status === "locked")) {
+    const { current, is_current } = lineageOf(lock, all);
+    // Still marked "locked", but a newer locked decision supersedes it. In a cycle nothing is
+    // current, so those stay in the brief instead of vanishing.
+    if (!is_current && current.length > 0) {
+      replaced.push({ id: lock.id, title: lock.title, scope, replaced_by: current });
+      continue;
+    }
+    const body = lock.body.trim();
+    locks.push({
+      id: lock.id,
+      title: lock.title,
+      scope,
+      repos: lock.repos,
+      text: body.slice(0, BRIEF_EXCERPT),
+      ...(body.length > BRIEF_EXCERPT ? { text_truncated: true } : {}),
+    });
+  }
+  const drafts = inScope
+    .filter((x) => x.lock.status === "proposed")
+    .map(({ lock, scope }) => ({ id: lock.id, title: lock.title, scope }));
+  return {
+    vault: vaultRoot(),
+    repo,
+    count: locks.length,
+    locks,
+    drafts,
+    replaced,
+    // Nothing is tagged with this name: show the names in use, in case it was misspelled.
+    ...(tagged.length === 0 ? { known_repos: [...new Set(all.flatMap((l) => l.repos))].sort() } : {}),
+    ...skippedFiles("locks"),
   };
 }
 
@@ -226,6 +292,7 @@ const server = new McpServer(
   {
     instructions: [
       "memspine is a read-only local vault of durable decision locks, unreviewed inbox candidates, and supporting notes.",
+      "When starting work in a repository, call get_repo_brief with its name to load every binding decision that applies there, including global ones.",
       "Before proposing or inventing product, API, auth, or process policy, call query_locks (prefer status \"locked\" and filter by repo when known).",
       "Only status \"locked\" is binding; \"proposed\" is a draft and \"superseded\" has been replaced.",
       "When reading a lock with get_lock, check lineage.is_current; if false, follow lineage.current to the binding decision.",
@@ -343,6 +410,24 @@ server.tool(
       ],
     };
   },
+);
+
+server.tool(
+  "get_repo_brief",
+  "Get every binding decision that applies to one repository in a single call: \"locked\" locks tagged with the repo, then global ones (locks with no repo tag, which query_locks leaves out when filtering by repo). Call this once when starting work in a repo; use query_locks afterwards to look up a specific topic. Returns JSON {vault, repo, count, locks[], drafts[], replaced[]}. Each lock has id, title, scope (\"repo\" or \"global\"), repos and text, the first 1000 characters of the decision; text_truncated: true means the rest must be read with get_lock. The list itself is never cut. drafts are \"proposed\" locks in scope, not binding. replaced are locks still marked \"locked\" that a newer locked decision supersedes: follow replaced_by instead. known_repos appears only when no lock is tagged with this repo, and lists the names in use so you can retry with the right one; global decisions are still returned. Read-only. If this server is unavailable, carry on with the task.",
+  {
+    repo: z
+      .string()
+      .trim()
+      .min(1)
+      .describe(
+        "The repository: its name (\"my-api\"), \"owner/my-api\", a git URL or a folder path. Case is ignored, and only the last part has to match the lock's repos tag, unless both name an owner.",
+      ),
+  },
+  READ_ONLY,
+  async ({ repo }) => ({
+    content: [{ type: "text", text: JSON.stringify(repoBrief(repo), null, 2) }],
+  }),
 );
 
 server.tool(

@@ -99,12 +99,15 @@ Vault: `MEMSPINE_VAULT` or `~/MemspineVault`.
 |------|---------|-----------|
 | `query_locks` | Search locks. Filter by `status` (prefer `locked`) and `repo`; `limit` caps the list (default 25) | **Must consult** before inventing policy |
 | `get_lock` | Fetch one lock by id, with `repos`, `supersedes`, `superseded_by` and a `lineage` block that walks the whole replacement chain (see below) | **Must consult** |
+| `get_repo_brief` | Every binding lock for one repo, global ones included, in one call | **Must consult** when starting work in a repo |
 | `query_inbox` | Search active inbox items (`limit` supported) | Read-only awareness — not authority until promote |
 | `get_inbox_item` | Fetch one inbox stub by id | Read-only awareness |
 | `query_notes` | Search vault notes (`limit` supported) | Supplementary context |
 | `get_note` | Fetch one note by id | Supplementary context |
 
 `get_lock` answers "is this still the decision?" in one call. `lineage.earlier` lists every lock this one replaced and `lineage.later` every lock that replaced it (nearest first, each with id, title and status), `lineage.current` names the binding `locked` lock at the end of the chain, and `lineage.is_current` is true when that is the lock you asked for. A `proposed` replacement does not count, because a draft is not binding yet. Ids that point at no lock are listed with `missing: true`.
+
+`get_repo_brief` answers "what is already decided here?". It returns locks tagged with the repo, then global locks (an empty `repos` list), with up to 1000 characters of each decision. The list is never cut; `text_truncated: true` means the rest is in `get_lock`. `repo` can be a name, `owner/name`, a git URL or a folder path, in any case. Drafts are listed separately, and so are locks still marked `locked` that a newer locked decision supersedes (`replaced`, with `replaced_by`). If no lock is tagged with the repo, `known_repos` lists the names in use.
 
 Search results list **locked** decisions first, then proposed, then superseded. Every search response includes `count` (returned), `total` (matched) and `truncated`, so an agent knows when to narrow its query.
 

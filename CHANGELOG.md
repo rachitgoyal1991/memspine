@@ -47,10 +47,14 @@ App release: create and edit locks without leaving the app. Installers for macOS
 
 MCP server only. Install with `npx -y memspine-mcp`, or use the `memspine.mcpb` bundle on the [mcp-v0.1.6 release](https://github.com/rachitgoyal1991/memspine/releases/tag/mcp-v0.1.6).
 
+### Added
+- `get_repo_brief`: every binding decision for one repo in a single call, global ones (no `repos` tag) included. Accepts a name, `owner/name`, a git URL or a folder path, lists drafts and replaced locks separately, and suggests the repo names in use when nothing matches. The server `instructions` tell agents to call it when starting work in a repo
+
 ### Fixed
 - Locks saved with Windows (CRLF) line endings were read as if they had no frontmatter, so a locked decision was returned as `proposed` and `status: "locked"` or `repo` filters missed it
 - `repos` and `supersedes` written as `- item` lists (the way Obsidian writes them), wrapped lists, `# comments`, single quotes, a BOM, `Locked` with a capital, and a closing `---` on the last line are now understood
 - One unreadable file no longer fails every query. Files that had to be skipped are named in `unreadable`
+- Two locked decisions that supersede each other no longer each name the other as `lineage.current`
 
 ## memspine-mcp 0.1.5 (2026-12-22)
 
