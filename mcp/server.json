@@ -29,7 +29,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/rachitgoyal1991/memspine/releases/download/mcp-v0.1.6/memspine.mcpb",
-      "fileSha256": "fb5d85170915461c29883eb552930128bfde3559dc06ccdb8fa2db33666de957",
+      "fileSha256": "238ef1f041f6fb98f07d9b148433c84d9171290b778a5a6b5fd29a49b1204fed",
       "transport": {
         "type": "stdio"
       }
