@@ -1,13 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 (2026-12-25)
 
-### Fixed (app and MCP server)
+App release: Windows and Obsidian-style lock files are read correctly, and problems are shown instead of hidden. Installers for macOS, Windows and Linux are attached to the [v0.1.3 release](https://github.com/rachitgoyal1991/memspine/releases/tag/v0.1.3).
+
+### Fixed
 - Locks saved with Windows (CRLF) line endings were read as if they had no frontmatter: a locked decision showed up as `proposed`, with no title, repos or links, and saving its status added a second frontmatter block
 - `repos` and `supersedes` written as `- item` lists (the way Obsidian writes them), wrapped lists, `# comments`, single quotes, a BOM, `Locked` with a capital, and a closing `---` on the last line are now understood
-- One unreadable file no longer breaks the whole vault. The app lists the files it skipped, and the MCP tools name them in `unreadable`
-
-### Fixed (app)
+- One unreadable file no longer breaks the whole vault. The app lists the files it skipped
 - A vault that fails to load shows the error instead of switching to the web preview
 - Scans skip a bad source file and say which one, instead of stopping
 - Lock, note and inbox commands only touch files in their own vault folder, and ids that are paths (`../locks/x`) are refused
