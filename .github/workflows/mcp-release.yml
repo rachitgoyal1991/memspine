@@ -1,9 +1,14 @@
 name: MCP release
 
 # Builds, tests, and packages memspine-mcp on mcp-v* tags.
-# Attaches memspine.mcpb to the GitHub Release, publishes to npm when
+# Attaches memspine.mcpb to the GitHub Release, stages the npm package when
 # NPM_TOKEN is configured, and publishes metadata to the Official MCP Registry
 # via GitHub OIDC (no stored Registry secret) once npm and the bundle digest match.
+#
+# npm: a staged version is not public until a maintainer approves it with 2FA,
+# under "Staged Packages" on npmjs.com or with `npm stage approve <stage-id>`.
+# NPM_TOKEN only needs "Read and write (stage only)". After approving, run this
+# workflow with registry_only on and dry_run off for the Official MCP Registry.
 on:
   push:
     tags:
@@ -14,7 +19,7 @@ on:
         description: "MCP release tag (e.g. mcp-v0.1.5)"
         required: true
       dry_run:
-        description: "Build and test only; skip release upload, npm publish, and Registry publish"
+        description: "Build and test only; skip release upload, npm staging, and Registry publish"
         type: boolean
         default: true
       registry_only:
@@ -110,29 +115,38 @@ jobs:
           TAG: ${{ steps.meta.outputs.tag }}
           VERSION: ${{ steps.meta.outputs.version }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" mcp/mcpb-out/memspine.mcpb --clobber
+          # Bundle builds are not byte-identical, so never replace a released bundle:
+          # its checksum is recorded in mcp/server.json.
+          if ASSETS=$(gh release view "$TAG" --json assets --jq '.assets[].name' 2>/dev/null); then
+            if grep -qx memspine.mcpb <<< "$ASSETS"; then
+              echo "::notice::$TAG already has memspine.mcpb; keeping the released bundle."
+            else
+              gh release upload "$TAG" mcp/mcpb-out/memspine.mcpb
+            fi
           else
             gh release create "$TAG" mcp/mcpb-out/memspine.mcpb \
               --title "memspine-mcp $VERSION" \
               --generate-notes
           fi
 
-      - name: Publish to npm
+      - name: Stage npm package for approval
         if: steps.meta.outputs.dry_run != 'true'
         working-directory: mcp
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ steps.meta.outputs.version }}
         run: |
           if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "::notice::NPM_TOKEN secret is not set; skipping npm publish."
+            echo "::notice::NPM_TOKEN secret is not set; skipping npm staging."
             exit 0
           fi
           NPMRC="$(mktemp)"
           trap 'rm -f "$NPMRC"' EXIT
           chmod 600 "$NPMRC"
           printf '%s\n' "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > "$NPMRC"
-          NPM_CONFIG_USERCONFIG="$NPMRC" npm publish --access public
+          # `npm stage` needs npm 11.15+; Node 22 ships an older npm.
+          NPM_CONFIG_USERCONFIG="$NPMRC" npx -y npm@11.21.3 stage publish --access public
+          echo "::notice::memspine-mcp@$VERSION is staged, not public yet. Approve it under Staged Packages on npmjs.com."
 
   publish-registry:
     needs: release
@@ -211,7 +225,7 @@ jobs:
             sleep 15
           done
           if [ "$NPM_OK" != "true" ]; then
-            echo "::warning::memspine-mcp@${VERSION} is not yet live on npm; skipping Registry publish. Re-run with registry_only=true once npm finishes processing."
+            echo "::warning::memspine-mcp@${VERSION} is not yet live on npm; skipping Registry publish. Approve the staged version on npmjs.com, then re-run with registry_only=true."
             echo "run=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
